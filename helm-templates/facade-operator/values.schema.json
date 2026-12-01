@@ -622,6 +622,27 @@
       "type": "string",
       "title": "The GOGC schema",
       "internal": true
+    },
+    "METRIC_RELABELING": {
+      "$id": "#/properties/METRIC_RELABELING",
+      "type": "array",
+      "title": "Pod monitor metric relabeling",
+      "description": "Metric relabeling configs for pod monitors based on action, regex and labels to filter on.",
+      "default": [
+        {
+          "action": "keep",
+          "regex": "envoy_.*_(ms|time|duration)_bucket;(1|10|100|1000|10000|60000)",
+          "sourceLabels": ["__name__", "le"]
+        }
+      ],
+      "internal": true,
+      "examples": [
+        {
+          "action": "keep",
+          "regex": "envoy_.*_(ms|time|duration)_bucket;(1|10|100|1000|10000|60000)",
+          "sourceLabels": ["__name__", "le"]
+        }
+      ]
     }
   },
   "additionalProperties": true
