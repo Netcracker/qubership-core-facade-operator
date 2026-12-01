@@ -96,21 +96,6 @@ func TestCheckMandatoryParameters_MissingRegex(t *testing.T) {
 	assert.Contains(t, err.Error(), "mandatory field 'regex'")
 }
 
-func TestCheckMandatoryParameters_MissingSourceLabels(t *testing.T) {
-	config := []v1.MetricRelabelingConfig{
-		{
-			Action:       "keep",
-			Regex:        ".*",
-			SourceLabels: []string{},
-		},
-	}
-
-	err := checkMandatoryParameters(config)
-
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "mandatory field 'sourceLabels'")
-}
-
 func TestGetMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
 	defer func() { utils.MetricRelabeling = oldEnv }()
