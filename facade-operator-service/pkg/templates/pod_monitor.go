@@ -118,9 +118,6 @@ func checkMandatoryParameters(metricRelabeling []v1.MetricRelabelingConfig) erro
 		if v.Regex == "" {
 			return fmt.Errorf("parameter METRIC_RELABELING does't contain mandatory field 'regex'")
 		}
-		if len(v.SourceLabels) == 0 {
-			return fmt.Errorf("parameter METRIC_RELABELING does't contain mandatory field 'sourceLabels'")
-		}
 	}
 	return nil
 }
