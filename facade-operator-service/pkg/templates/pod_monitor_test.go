@@ -96,6 +96,47 @@ func TestCheckMandatoryParameters_MissingRegex(t *testing.T) {
 	assert.Contains(t, err.Error(), "mandatory field 'regex'")
 }
 
+func TestCheckMandatoryParameters_LabeldropWithoutSourceLabels(t *testing.T) {
+	config := []v1.MetricRelabelingConfig{
+		{
+			Action: "labeldrop",
+			Regex:  ".*",
+		},
+	}
+
+	err := checkMandatoryParameters(config)
+
+	assert.NoError(t, err)
+}
+
+func TestCheckMandatoryParameters_LabeldropWithEmptySourceLabels(t *testing.T) {
+	config := []v1.MetricRelabelingConfig{
+		{
+			Action:       "labeldrop",
+			Regex:        ".*",
+			SourceLabels: []string{},
+		},
+	}
+
+	err := checkMandatoryParameters(config)
+
+	assert.NoError(t, err)
+}
+
+func TestCheckMandatoryParameters_LabeldropWithSourceLabels(t *testing.T) {
+	config := []v1.MetricRelabelingConfig{
+		{
+			Action:       "labeldrop",
+			Regex:        ".*",
+			SourceLabels: []string{"__name__"},
+		},
+	}
+
+	err := checkMandatoryParameters(config)
+
+	assert.NoError(t, err)
+}
+
 func TestGetMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
 	defer func() { utils.MetricRelabeling = oldEnv }()
