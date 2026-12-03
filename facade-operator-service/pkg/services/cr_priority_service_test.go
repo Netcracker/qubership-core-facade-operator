@@ -350,3 +350,161 @@ func GetMockDeploymentClient(ctrl *gomock.Controller) *mock_services.MockDeploym
 func GetCRPriorityService(deploymentsClient DeploymentClient, commonCRClient CommonCRClient) CRPriorityService {
 	return NewCRPriorityService(deploymentsClient, commonCRClient)
 }
+
+func TestUpdateAvailable_CoreEgressGateway(t *testing.T) {
+	ctx := context.Background()
+	req := getRequest()
+	gatewayName := facade.EgressGateway + utils.GatewaySuffix
+
+	egressFacadeCR := &facadeV1Alpha.FacadeService{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "FacadeService",
+			APIVersion: "netcracker.com/v1alpha",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: facade.EgressGateway,
+		},
+		Spec: facade.FacadeServiceSpec{
+			MasterConfiguration: true,
+		},
+	}
+	egressFacadeLastApplied := &utils.LastAppliedCr{
+		ApiVersion: egressFacadeCR.GetAPIVersion(),
+		Kind:       egressFacadeCR.GetKind(),
+		Name:       egressFacadeCR.GetName(),
+	}
+	egressFacadeLastAppliedStr, err := utils.JsonMarshal(egressFacadeLastApplied)
+	assert.NoError(t, err)
+
+	egressGatewayV1CR := &facadeV1.Gateway{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "Gateway",
+			APIVersion: "core.netcracker.com/v1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: facade.EgressGateway,
+		},
+		Spec: facade.FacadeServiceSpec{
+			MasterConfiguration: true,
+		},
+	}
+	egressGatewayV1LastApplied := &utils.LastAppliedCr{
+		ApiVersion: egressGatewayV1CR.GetAPIVersion(),
+		Kind:       egressGatewayV1CR.GetKind(),
+		Name:       egressGatewayV1CR.GetName(),
+	}
+	egressGatewayV1LastAppliedStr, err := utils.JsonMarshal(egressGatewayV1LastApplied)
+	assert.NoError(t, err)
+
+	coreEgressCR := &facadeV1Alpha.FacadeService{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "FacadeService",
+			APIVersion: "netcracker.com/v1alpha",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: facade.CoreEgressGateway,
+		},
+		Spec: facade.FacadeServiceSpec{
+			MasterConfiguration: true,
+			Gateway:             gatewayName,
+			GatewayType:         facade.Egress,
+		},
+	}
+
+	t.Run("CoreEgressGatewayOverridesFacadeServiceEgressGatewayMaster", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+
+		deploymentClient := GetMockDeploymentClient(ctrl)
+		commonCRClient := GetMockCommonCRClient(ctrl)
+		crPriorityService := GetCRPriorityService(deploymentClient, commonCRClient)
+
+		existingDeployment := &appsV1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        gatewayName,
+				Labels:      map[string]string{utils.MasterCR: facade.EgressGateway},
+				Annotations: map[string]string{utils.LastAppliedCRAnnotation: egressFacadeLastAppliedStr},
+			},
+		}
+		deploymentClient.EXPECT().Get(ctx, req, gatewayName).Return(existingDeployment, nil).AnyTimes()
+		commonCRClient.EXPECT().GetByLastAppliedCr(ctx, req, egressFacadeLastApplied).Return(egressFacadeCR, nil).AnyTimes()
+		commonCRClient.EXPECT().IsCRExistByName(ctx, req, facade.EgressGateway).Return(true, nil).AnyTimes()
+
+		result, err := crPriorityService.UpdateAvailable(ctx, req, gatewayName, coreEgressCR)
+		assert.NoError(t, err)
+		assert.True(t, result)
+	})
+
+	t.Run("CoreEgressGatewayOverridesGatewayV1EgressGatewayMaster", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+
+		deploymentClient := GetMockDeploymentClient(ctrl)
+		commonCRClient := GetMockCommonCRClient(ctrl)
+		crPriorityService := GetCRPriorityService(deploymentClient, commonCRClient)
+
+		existingDeployment := &appsV1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        gatewayName,
+				Labels:      map[string]string{utils.MasterCR: facade.EgressGateway},
+				Annotations: map[string]string{utils.LastAppliedCRAnnotation: egressGatewayV1LastAppliedStr},
+			},
+		}
+		deploymentClient.EXPECT().Get(ctx, req, gatewayName).Return(existingDeployment, nil).AnyTimes()
+		commonCRClient.EXPECT().GetByLastAppliedCr(ctx, req, egressGatewayV1LastApplied).Return(egressGatewayV1CR, nil).AnyTimes()
+		commonCRClient.EXPECT().IsCRExistByName(ctx, req, facade.EgressGateway).Return(true, nil).AnyTimes()
+
+		result, err := crPriorityService.UpdateAvailable(ctx, req, gatewayName, coreEgressCR)
+		assert.NoError(t, err)
+		assert.True(t, result)
+	})
+
+	t.Run("OtherMasterFacadeServiceStillBlockedByExistingMaster", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+
+		deploymentClient := GetMockDeploymentClient(ctrl)
+		commonCRClient := GetMockCommonCRClient(ctrl)
+		crPriorityService := GetCRPriorityService(deploymentClient, commonCRClient)
+
+		otherMasterA := &facadeV1Alpha.FacadeService{
+			TypeMeta: metav1.TypeMeta{
+				Kind:       "FacadeService",
+				APIVersion: "netcracker.com/v1alpha",
+			},
+			ObjectMeta: metav1.ObjectMeta{Name: "other-master-a"},
+			Spec:       facade.FacadeServiceSpec{MasterConfiguration: true},
+		}
+		otherMasterALastApplied := &utils.LastAppliedCr{
+			ApiVersion: otherMasterA.GetAPIVersion(),
+			Kind:       otherMasterA.GetKind(),
+			Name:       otherMasterA.GetName(),
+		}
+		otherMasterALastAppliedStr, err := utils.JsonMarshal(otherMasterALastApplied)
+		assert.NoError(t, err)
+
+		otherMasterB := &facadeV1Alpha.FacadeService{
+			TypeMeta: metav1.TypeMeta{
+				Kind:       "FacadeService",
+				APIVersion: "netcracker.com/v1alpha",
+			},
+			ObjectMeta: metav1.ObjectMeta{Name: "other-master-b"},
+			Spec:       facade.FacadeServiceSpec{MasterConfiguration: true},
+		}
+
+		existingDeployment := &appsV1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        "custom-gateway",
+				Labels:      map[string]string{utils.MasterCR: "other-master-a"},
+				Annotations: map[string]string{utils.LastAppliedCRAnnotation: otherMasterALastAppliedStr},
+			},
+		}
+		deploymentClient.EXPECT().Get(ctx, req, "custom-gateway").Return(existingDeployment, nil)
+		commonCRClient.EXPECT().GetByLastAppliedCr(ctx, req, otherMasterALastApplied).Return(otherMasterA, nil)
+		commonCRClient.EXPECT().IsCRExistByName(ctx, req, "other-master-a").Return(true, nil)
+
+		result, err := crPriorityService.UpdateAvailable(ctx, req, "custom-gateway", otherMasterB)
+		assert.NoError(t, err)
+		assert.False(t, result)
+	})
+}

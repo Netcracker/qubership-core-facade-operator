@@ -29,6 +29,10 @@ func NewCRPriorityService(deploymentsClient DeploymentClient, commonCRClient Com
 }
 
 func (c *crPriorityServiceImpl) UpdateAvailable(ctx context.Context, req ctrl.Request, gatewayName string, cr facade.MeshGateway) (bool, error) {
+	if cr.GetName() == facade.CoreEgressGateway {
+		c.logger.InfoC(ctx, "[%v] Core egress gateway CR always has priority to update deployment [%v]", req.NamespacedName, gatewayName)
+		return true, nil
+	}
 	deployment, err := c.deploymentsClient.Get(ctx, req, gatewayName)
 	if err != nil {
 		return false, err
