@@ -631,8 +631,8 @@
       "internal": true,
       "examples": [
         {
-          "action": "keep",
-          "regex": "envoy_.*_(ms|time|duration)_bucket;(1|10|100|1000|10000|60000)",
+          "action": "drop",
+          "regex": "envoy_.*_(ms|time|duration)_bucket;(0.5|5|25|50|250|500|2500|5000|30000|300000|600000|1800000|3600000)",
           "sourceLabels": ["__name__", "le"]
         }
       ]
