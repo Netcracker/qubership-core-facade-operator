@@ -227,18 +227,14 @@ func TestValidateMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 
 func TestValidateMetricRelabeling_WithInvalidBase64(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := metricRelabeling
-	defer func() {
-		utils.MetricRelabeling = oldEnv
-		metricRelabeling = oldCache
-	}()
+	defer func() { utils.MetricRelabeling = oldEnv }()
 
 	utils.MetricRelabeling = "not-valid-base64!!!"
 
 	err := ValidateMetricRelabeling()
 
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error decoding METRIC_RELABELING")
+	assert.Contains(t, err.Error(), "Error during decoding env variable METRIC_RELABELING")
 }
 
 func TestValidateMetricRelabeling_WithInvalidJSON(t *testing.T) {
@@ -254,7 +250,7 @@ func TestValidateMetricRelabeling_WithInvalidJSON(t *testing.T) {
 	err := ValidateMetricRelabeling()
 
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error unmarshaling METRIC_RELABELING")
+	assert.Contains(t, err.Error(), "Error during unmarshaling env variable METRIC_RELABELING")
 }
 
 func TestValidateMetricRelabeling_WithMissingMandatoryField(t *testing.T) {
@@ -277,7 +273,7 @@ func TestValidateMetricRelabeling_WithMissingMandatoryField(t *testing.T) {
 	err := ValidateMetricRelabeling()
 
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "mandatory field 'action'")
+	assert.Contains(t, err.Error(), "Error during checking mandatory parameters for METRIC_RELABELING")
 }
 
 func TestValidateMetricRelabeling_WithMultipleConfigs(t *testing.T) {
