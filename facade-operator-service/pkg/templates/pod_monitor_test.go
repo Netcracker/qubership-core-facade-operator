@@ -189,6 +189,127 @@ func buildPodMonitor(name, namespace, nameLabel, partOfLabel, nameSelector strin
 	}
 }
 
+func TestValidateMetricRelabeling_WithValidConfig(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	config := buildValidMetricRelabelingConfig()
+	jsonData, _ := json.Marshal(config)
+	utils.MetricRelabeling = base64.StdEncoding.EncodeToString(jsonData)
+
+	err := ValidateMetricRelabeling()
+
+	assert.NoError(t, err)
+	assert.NotNil(t, cachedMetricRelabeling)
+	assert.Len(t, cachedMetricRelabeling, 1)
+	assert.Equal(t, "keep", cachedMetricRelabeling[0].Action)
+}
+
+func TestValidateMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	utils.MetricRelabeling = ""
+
+	err := ValidateMetricRelabeling()
+
+	assert.NoError(t, err)
+	assert.Nil(t, cachedMetricRelabeling)
+}
+
+func TestValidateMetricRelabeling_WithInvalidBase64(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	utils.MetricRelabeling = "not-valid-base64!!!"
+
+	err := ValidateMetricRelabeling()
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "error decoding METRIC_RELABELING")
+}
+
+func TestValidateMetricRelabeling_WithInvalidJSON(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	utils.MetricRelabeling = base64.StdEncoding.EncodeToString([]byte("not valid json"))
+
+	err := ValidateMetricRelabeling()
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "error unmarshaling METRIC_RELABELING")
+}
+
+func TestValidateMetricRelabeling_WithMissingMandatoryField(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	config := []v1.MetricRelabelingConfig{
+		{
+			Action: "", // Missing action
+			Regex:  ".*",
+		},
+	}
+	jsonData, _ := json.Marshal(config)
+	utils.MetricRelabeling = base64.StdEncoding.EncodeToString(jsonData)
+
+	err := ValidateMetricRelabeling()
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "mandatory field 'action'")
+}
+
+func TestValidateMetricRelabeling_WithMultipleConfigs(t *testing.T) {
+	oldEnv := utils.MetricRelabeling
+	oldCache := cachedMetricRelabeling
+	defer func() {
+		utils.MetricRelabeling = oldEnv
+		cachedMetricRelabeling = oldCache
+	}()
+
+	config := []v1.MetricRelabelingConfig{
+		{
+			Action:       "keep",
+			Regex:        "envoy_.*",
+			SourceLabels: []string{"__name__"},
+		},
+		{
+			Action: "drop",
+			Regex:  "temp_.*",
+		},
+	}
+	jsonData, _ := json.Marshal(config)
+	utils.MetricRelabeling = base64.StdEncoding.EncodeToString(jsonData)
+
+	err := ValidateMetricRelabeling()
+
+	assert.NoError(t, err)
+	assert.Len(t, cachedMetricRelabeling, 2)
+	assert.Equal(t, "keep", cachedMetricRelabeling[0].Action)
+	assert.Equal(t, "drop", cachedMetricRelabeling[1].Action)
+}
+
 func buildValidMetricRelabelingConfig() []v1.MetricRelabelingConfig {
 	return []v1.MetricRelabelingConfig{
 		{

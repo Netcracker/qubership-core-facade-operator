@@ -12,6 +12,7 @@ import (
 )
 
 var logger = logging.GetLogger("PodMonitor")
+var metricRelabeling []v1.MetricRelabelingConfig
 
 type FacadePodMonitor struct {
 	Name            string
@@ -71,43 +72,52 @@ func (f FacadePodMonitor) GetPodMonitor() *v1.PodMonitor {
 	}
 }
 
+func ValidateMetricRelabeling() error {
+	config, err := getMetricRelabeling()
+	if err != nil {
+			return err
+	}
+	metricRelabeling = config
+	return nil
+}
+
 func (f FacadePodMonitor) getPodMetricsEndpoint() []v1.PodMetricsEndpoint {
 	podMetricEndpoint := v1.PodMetricsEndpoint{
 		Interval:          "30s",
 		Port:              "admin",
 		Scheme:            "http",
 		Path:              "/stats/prometheus",
-		MetricRelabelings: getMetricRelabeling(),
+		MetricRelabelings: metricRelabeling,
 	}
 
 	return []v1.PodMetricsEndpoint{podMetricEndpoint}
 }
 
-func getMetricRelabeling() []v1.MetricRelabelingConfig {
+func getMetricRelabeling() ([]v1.MetricRelabelingConfig, error) {
 	if utils.MetricRelabeling == "" {
-		return nil
+		return nil, nil
 	}
 
 	jsonBytes, err := base64.StdEncoding.DecodeString(utils.MetricRelabeling)
 	if err != nil {
 		logger.Errorf("Error during decoding env variable METRIC_RELABELING: %v", err)
-		return nil
+		return nil, fmt.Errorf("Error during decoding env variable METRIC_RELABELING: %v", err)
 	}
 
 	var metricRelabeling []v1.MetricRelabelingConfig
 	err = json.Unmarshal(jsonBytes, &metricRelabeling)
 	if err != nil {
 		logger.Errorf("Error during unmarshaling env variable METRIC_RELABELING: %v", err)
-		return nil
+		return nil, fmt.Errorf("Error during unmarshaling env variable METRIC_RELABELING: %v", err)
 	}
 
 	err = checkMandatoryParameters(metricRelabeling)
 	if err != nil {
 		logger.Errorf("Error during checking mandatory parameters for METRIC_RELABELING: %v", err)
-		return nil
+		return nil, fmt.Errorf("Error during checking mandatory parameters for METRIC_RELABELING: %v", err)
 	}
 
-	return metricRelabeling
+	return metricRelabeling, nil
 }
 
 func checkMandatoryParameters(metricRelabeling []v1.MetricRelabelingConfig) error {
