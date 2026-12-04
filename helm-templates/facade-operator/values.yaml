@@ -29,3 +29,10 @@ INGRESS_CLASS: ''
 K8S_SERVICE_TYPE: 'CLUSTER_IP'
 CONSUL_ENABLED: false
 CONSUL_URL: ''
+
+METRIC_RELABELING:
+  - action: keep
+    regex: 'envoy_.*_(ms|time|duration)_bucket;(1|10|100|1000|10000|60000)'
+    sourceLabels:
+      - __name__
+      - le
