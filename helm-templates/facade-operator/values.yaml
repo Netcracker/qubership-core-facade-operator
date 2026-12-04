@@ -31,7 +31,7 @@ CONSUL_ENABLED: false
 CONSUL_URL: ''
 
 METRIC_RELABELING:
-  - action: keep
+  - action: labelkeep
     regex: 'envoy_.*_(ms|time|duration)_bucket;(1|10|100|1000|10000|60000)'
     sourceLabels:
       - __name__
