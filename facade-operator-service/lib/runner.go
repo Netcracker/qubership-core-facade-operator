@@ -153,6 +153,12 @@ func setupReconcilers(mgr manager.Manager, namespace string) {
 		setupLog.Error(errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Can not parse MAX_CONCURRENT_RECONCILES value. Value should be integer", err)))
 		os.Exit(1)
 	}
+
+	if err := templates.ValidateMetricRelabeling(); err != nil {
+		setupLog.Error(errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Invalid METRIC_RELABELING config", err)))
+		os.Exit(1)
+    }
+
 	client := mgr.GetClient()
 	ingressBuilder := templates.NewIngressTemplateBuilder(
 		utils.GetBoolEnvValueOrDefault("X509_AUTHENTICATION_ENABLED", false),
