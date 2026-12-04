@@ -143,7 +143,7 @@ func TestGetMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 
 	utils.MetricRelabeling = ""
 
-	result := getMetricRelabeling()
+	result, _ := getMetricRelabeling()
 
 	assert.Nil(t, result)
 }
@@ -156,7 +156,7 @@ func TestGetMetricRelabeling_WithValidConfig(t *testing.T) {
 	jsonData, _ := json.Marshal(config)
 	utils.MetricRelabeling = base64.StdEncoding.EncodeToString(jsonData)
 
-	result := getMetricRelabeling()
+	result, _ := getMetricRelabeling()
 
 	assert.NotNil(t, result)
 	assert.Len(t, result, 1)
@@ -170,7 +170,7 @@ func TestGetMetricRelabeling_WithInvalidJSON(t *testing.T) {
 
 	utils.MetricRelabeling = base64.StdEncoding.EncodeToString([]byte("not valid json"))
 
-	result := getMetricRelabeling()
+	result, _ := getMetricRelabeling()
 
 	assert.Nil(t, result)
 }
@@ -191,10 +191,10 @@ func buildPodMonitor(name, namespace, nameLabel, partOfLabel, nameSelector strin
 
 func TestValidateMetricRelabeling_WithValidConfig(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	config := buildValidMetricRelabelingConfig()
@@ -204,17 +204,17 @@ func TestValidateMetricRelabeling_WithValidConfig(t *testing.T) {
 	err := ValidateMetricRelabeling()
 
 	assert.NoError(t, err)
-	assert.NotNil(t, cachedMetricRelabeling)
-	assert.Len(t, cachedMetricRelabeling, 1)
-	assert.Equal(t, "keep", cachedMetricRelabeling[0].Action)
+	assert.NotNil(t, metricRelabeling)
+	assert.Len(t, metricRelabeling, 1)
+	assert.Equal(t, "keep", metricRelabeling[0].Action)
 }
 
 func TestValidateMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	utils.MetricRelabeling = ""
@@ -222,15 +222,15 @@ func TestValidateMetricRelabeling_WithEmptyEnvVar(t *testing.T) {
 	err := ValidateMetricRelabeling()
 
 	assert.NoError(t, err)
-	assert.Nil(t, cachedMetricRelabeling)
+	assert.Nil(t, metricRelabeling)
 }
 
 func TestValidateMetricRelabeling_WithInvalidBase64(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	utils.MetricRelabeling = "not-valid-base64!!!"
@@ -243,10 +243,10 @@ func TestValidateMetricRelabeling_WithInvalidBase64(t *testing.T) {
 
 func TestValidateMetricRelabeling_WithInvalidJSON(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	utils.MetricRelabeling = base64.StdEncoding.EncodeToString([]byte("not valid json"))
@@ -259,10 +259,10 @@ func TestValidateMetricRelabeling_WithInvalidJSON(t *testing.T) {
 
 func TestValidateMetricRelabeling_WithMissingMandatoryField(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	config := []v1.MetricRelabelingConfig{
@@ -282,10 +282,10 @@ func TestValidateMetricRelabeling_WithMissingMandatoryField(t *testing.T) {
 
 func TestValidateMetricRelabeling_WithMultipleConfigs(t *testing.T) {
 	oldEnv := utils.MetricRelabeling
-	oldCache := cachedMetricRelabeling
+	oldCache := metricRelabeling
 	defer func() {
 		utils.MetricRelabeling = oldEnv
-		cachedMetricRelabeling = oldCache
+		metricRelabeling = oldCache
 	}()
 
 	config := []v1.MetricRelabelingConfig{
@@ -305,9 +305,9 @@ func TestValidateMetricRelabeling_WithMultipleConfigs(t *testing.T) {
 	err := ValidateMetricRelabeling()
 
 	assert.NoError(t, err)
-	assert.Len(t, cachedMetricRelabeling, 2)
-	assert.Equal(t, "keep", cachedMetricRelabeling[0].Action)
-	assert.Equal(t, "drop", cachedMetricRelabeling[1].Action)
+	assert.Len(t, metricRelabeling, 2)
+	assert.Equal(t, "keep", metricRelabeling[0].Action)
+	assert.Equal(t, "drop", metricRelabeling[1].Action)
 }
 
 func buildValidMetricRelabelingConfig() []v1.MetricRelabelingConfig {
