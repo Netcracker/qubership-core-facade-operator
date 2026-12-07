@@ -36,6 +36,7 @@ type RouterDeployment struct {
 	Replicas                   int32
 	CloudTopologies            []utils.CloudTopology
 	CloudTopologyKey           string
+	Affinity                   *corev1.Affinity
 	XdsClusterHost             string
 	XdsClusterPort             string
 	TLSSecretPath              string
@@ -149,6 +150,7 @@ func (d RouterDeployment) getPodTemplateSpec(memLimit string) corev1.PodTemplate
 					VolumeMounts:    d.getVolumeMounts(),
 				},
 			},
+			Affinity:                      d.Affinity,
 			TopologySpreadConstraints:     d.getTopologySpreadConstraints(),
 			Volumes:                       d.getVolumes(),
 			TerminationGracePeriodSeconds: utils.GetPointer(int64(d.GwTerminationGracePeriodS)),
@@ -194,14 +196,21 @@ func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpread
 	if d.CloudTopologies != nil {
 		var topologySpreadConstraints []corev1.TopologySpreadConstraint
 		for _, topology := range d.CloudTopologies {
-			topologySpreadConstraints = append(topologySpreadConstraints, corev1.TopologySpreadConstraint{
+			constraint := corev1.TopologySpreadConstraint{
 				MaxSkew:           *topology.MaxSkew,
 				TopologyKey:       topology.TopologyKey,
 				WhenUnsatisfiable: corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable),
 				LabelSelector: &metav1.LabelSelector{
 					MatchLabels: map[string]string{"name": d.GatewayName},
 				},
-			})
+			}
+			if topology.MinDomains != nil {
+				constraint.MinDomains = topology.MinDomains
+			}
+			if len(topology.MatchLabelKeys) > 0 {
+				constraint.MatchLabelKeys = topology.MatchLabelKeys
+			}
+			topologySpreadConstraints = append(topologySpreadConstraints, constraint)
 		}
 		return topologySpreadConstraints
 	}

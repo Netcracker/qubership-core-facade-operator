@@ -322,6 +322,36 @@ func TestGetCloudTopologies(t *testing.T) {
 	//Check twice
 	actualTopologies = GetCloudTopologies(context.Background())
 	assert.Nil(t, actualTopologies)
+
+	//[{"topologyKey":"topology.kubernetes.io/zone","maxSkew":1,"minDomains":2,"whenUnsatisfiable":"DoNotSchedule","matchLabelKeys":["pod-template-hash"]}]
+	cloudTopologies = nil
+	CloudTopologiesJsonBase64 = "W3sidG9wb2xvZ3lLZXkiOiJ0b3BvbG9neS5rdWJlcm5ldGVzLmlvL3pvbmUiLCJtYXhTa2V3IjoxLCJtaW5Eb21haW5zIjoyLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IkRvTm90U2NoZWR1bGUiLCJtYXRjaExhYmVsS2V5cyI6WyJwb2QtdGVtcGxhdGUtaGFzaCJdfV0="
+	expectedWithExtras := CloudTopology{
+		MaxSkew:           GetPointer(int32(1)),
+		MinDomains:        GetPointer(int32(2)),
+		TopologyKey:       "topology.kubernetes.io/zone",
+		WhenUnsatisfiable: GetPointer("DoNotSchedule"),
+		MatchLabelKeys:    []string{"pod-template-hash"},
+	}
+	actualTopologies = GetCloudTopologies(context.Background())
+	assert.Contains(t, actualTopologies, expectedWithExtras)
+	cloudTopologies = nil
+}
+
+func TestGetGatewayAffinity(t *testing.T) {
+	GatewayAffinityJsonBase64 = ""
+	assert.Nil(t, GetGatewayAffinity(context.Background(), "internal-gateway-service"))
+
+	// {"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"name":"SERVICE_NAME"}},"topologyKey":"topology.kubernetes.io/zone"}]}}
+	GatewayAffinityJsonBase64 = "eyJwb2RBbnRpQWZmaW5pdHkiOnsicmVxdWlyZWREdXJpbmdTY2hlZHVsaW5nSWdub3JlZER1cmluZ0V4ZWN1dGlvbiI6W3sibGFiZWxTZWxlY3RvciI6eyJtYXRjaExhYmVscyI6eyJuYW1lIjoiU0VSVklDRV9OQU1FIn19LCJ0b3BvbG9neUtleSI6InRvcG9sb2d5Lmt1YmVybmV0ZXMuaW8vem9uZSJ9XX19"
+	affinity := GetGatewayAffinity(context.Background(), "internal-gateway-service")
+	assert.NotNil(t, affinity)
+	assert.NotNil(t, affinity.PodAntiAffinity)
+	assert.Equal(t, "internal-gateway-service", affinity.PodAntiAffinity.RequiredDuringSchedulingIgnoredDuringExecution[0].LabelSelector.MatchLabels["name"])
+	assert.Equal(t, "topology.kubernetes.io/zone", affinity.PodAntiAffinity.RequiredDuringSchedulingIgnoredDuringExecution[0].TopologyKey)
+
+	GatewayAffinityJsonBase64 = "not-base64"
+	assert.Nil(t, GetGatewayAffinity(context.Background(), "internal-gateway-service"))
 }
 
 func TestMergeOwnerReferences(t *testing.T) {

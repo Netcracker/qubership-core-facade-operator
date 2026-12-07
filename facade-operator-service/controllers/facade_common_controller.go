@@ -659,6 +659,7 @@ func (r *FacadeCommonReconciler) applyDeployment(ctx context.Context, req ctrl.R
 		Replicas:                   replicas,
 		CloudTopologies:            utils.GetCloudTopologies(ctx),
 		CloudTopologyKey:           utils.CloudTopologyKey,
+		Affinity:                   utils.GetGatewayAffinity(ctx, gatewayName),
 		XdsClusterHost:             utils.XDSClusterHost,
 		XdsClusterPort:             utils.XDSClusterPort,
 		TLSSecretPath:              utils.TlsSecretPath,

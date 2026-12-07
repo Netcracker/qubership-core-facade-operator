@@ -259,9 +259,11 @@ func (namedResLock *NamedResourceLock) Unlock(name string) {
 }
 
 type CloudTopology struct {
-	TopologyKey       string  `json:"topologyKey"`
-	MaxSkew           *int32  `json:"maxSkew"`
-	WhenUnsatisfiable *string `json:"whenUnsatisfiable"`
+	TopologyKey       string   `json:"topologyKey"`
+	MaxSkew           *int32   `json:"maxSkew"`
+	MinDomains        *int32   `json:"minDomains"`
+	WhenUnsatisfiable *string  `json:"whenUnsatisfiable"`
+	MatchLabelKeys    []string `json:"matchLabelKeys"`
 }
 
 var cloudTopologies []CloudTopology
@@ -295,6 +297,25 @@ func GetCloudTopologies(ctx context.Context) []CloudTopology {
 	setDefaults(localCloudTopologies)
 	cloudTopologies = localCloudTopologies
 	return cloudTopologies
+}
+
+// GetGatewayAffinity decodes GATEWAY_AFFINITY_JSON_BASE64 and replaces SERVICE_NAME with the gateway name.
+func GetGatewayAffinity(ctx context.Context, gatewayName string) *corev1.Affinity {
+	if GatewayAffinityJsonBase64 == "" {
+		return nil
+	}
+	jsonBytes, err := base64.StdEncoding.DecodeString(GatewayAffinityJsonBase64)
+	if err != nil {
+		logger.ErrorC(ctx, "Error during decoding env variable GATEWAY_AFFINITY_JSON_BASE64: %v", err)
+		return nil
+	}
+	replaced := strings.ReplaceAll(string(jsonBytes), "SERVICE_NAME", gatewayName)
+	var affinity corev1.Affinity
+	if err = json.Unmarshal([]byte(replaced), &affinity); err != nil {
+		logger.ErrorC(ctx, "Error during unmarshaling env variable GATEWAY_AFFINITY_JSON_BASE64: %v", err)
+		return nil
+	}
+	return &affinity
 }
 
 func checkMandatoryParameters(cloudTopologies []CloudTopology) error {

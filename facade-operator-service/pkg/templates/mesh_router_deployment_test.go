@@ -1,13 +1,15 @@
 package templates
 
 import (
-	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
-	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
-	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
 	"os"
 	"testing"
 
+	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
+	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
+	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
 	"github.com/stretchr/testify/assert"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestReadOnlyContainerEnabled(t *testing.T) {
@@ -148,4 +150,39 @@ func TestDeploymentCustomLabels(t *testing.T) {
 	assert.Equal(t, actualLabels["name"], fsLabelName)
 	assert.Equal(t, actualLabels["app.kubernetes.io/name"], fsLabelKubIOName)
 	assert.Equal(t, actualLabels["app.kubernetes.io/part-of"], fsLabelPartOf)
+}
+
+func TestDeploymentAffinityAndTopologyExtras(t *testing.T) {
+	os.Setenv("LOG_LEVEL", "info")
+	configloader.Init(configloader.EnvPropertySource())
+
+	minDomains := int32(2)
+	maxSkew := int32(1)
+	when := string(corev1.DoNotSchedule)
+	affinity := &corev1.Affinity{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{{
+				LabelSelector: &metav1.LabelSelector{
+					MatchLabels: map[string]string{"name": "internal-gateway-service"},
+				},
+				TopologyKey: "topology.kubernetes.io/zone",
+			}},
+		},
+	}
+	facadeDeployment := &RouterDeployment{
+		GatewayName: "internal-gateway-service",
+		Affinity:    affinity,
+		CloudTopologies: []utils.CloudTopology{{
+			TopologyKey:       "topology.kubernetes.io/zone",
+			MaxSkew:           &maxSkew,
+			MinDomains:        &minDomains,
+			WhenUnsatisfiable: &when,
+			MatchLabelKeys:    []string{"pod-template-hash"},
+		}},
+	}
+
+	kubDeployment := facadeDeployment.GetDeployment()
+	assert.Equal(t, affinity, kubDeployment.Spec.Template.Spec.Affinity)
+	assert.Equal(t, int32(2), *kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0].MinDomains)
+	assert.Equal(t, []string{"pod-template-hash"}, kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0].MatchLabelKeys)
 }
