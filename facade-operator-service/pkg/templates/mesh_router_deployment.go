@@ -204,7 +204,10 @@ func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpread
 					MatchLabels: map[string]string{"name": d.GatewayName},
 				},
 			}
-			if topology.MinDomains != nil {
+			// minDomains is valid only with DoNotSchedule; otherwise Kubernetes rejects the Deployment.
+			if topology.MinDomains != nil && *topology.MinDomains > 0 &&
+				topology.WhenUnsatisfiable != nil &&
+				corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable) == corev1.DoNotSchedule {
 				constraint.MinDomains = topology.MinDomains
 			}
 			if len(topology.MatchLabelKeys) > 0 {

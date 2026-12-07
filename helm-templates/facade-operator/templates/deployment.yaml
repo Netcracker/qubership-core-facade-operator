@@ -140,6 +140,15 @@ spec:
                 -   name: CLOUD_TOPOLOGIES_JSON_BASE64
                     value: {{ .Values.CLOUD_TOPOLOGIES | toJson | b64enc }}
 {{- end }}
+{{- if and .Values.AFFINITY (not (empty .Values.AFFINITY)) }}
+{{- $gatewayAffinity := .Values.AFFINITY }}
+{{- if kindIs "string" $gatewayAffinity }}
+  {{- /* Keep SERVICE_NAME for Go to replace with each gateway name; only fix Map.toString. */}}
+  {{- $gatewayAffinity = $gatewayAffinity | replace "=" ": " | fromYaml }}
+{{- end }}
+                -   name: GATEWAY_AFFINITY_JSON_BASE64
+                    value: {{ $gatewayAffinity | toJson | b64enc }}
+{{- end }}
                 -   name: K8S_SERVICE_TYPE
                     value: '{{ .Values.K8S_SERVICE_TYPE }}'
                 -   name: CONSUL_ENABLED
@@ -184,15 +193,26 @@ spec:
                       drop:
                         - ALL
             serviceAccountName: {{ .Values.SERVICE_NAME }}
+{{- with include "cloud-core.affinity" . }}
+{{ . | nindent 12 }}
+{{- end }}
             topologySpreadConstraints:
 {{- if .Values.CLOUD_TOPOLOGIES }}
 {{- range $v := .Values.CLOUD_TOPOLOGIES }}
+{{- $whenUnsatisfiable := $v.whenUnsatisfiable | default "ScheduleAnyway" }}
               - topologyKey: {{ $v.topologyKey }}
                 maxSkew: {{ $v.maxSkew | default 1 }}
-                whenUnsatisfiable: {{ $v.whenUnsatisfiable | default "ScheduleAnyway" }}
+{{- if and $v.minDomains (eq $whenUnsatisfiable "DoNotSchedule") }}
+                minDomains: {{ $v.minDomains }}
+{{- end }}
+                whenUnsatisfiable: {{ $whenUnsatisfiable }}
                 labelSelector:
                   matchLabels:
                     name: "{{ $.Values.SERVICE_NAME }}"
+{{- if $v.matchLabelKeys }}
+                matchLabelKeys:
+{{ toYaml $v.matchLabelKeys | indent 18 }}
+{{- end }}
 {{- end }}
 {{- else }}
               - maxSkew: 1

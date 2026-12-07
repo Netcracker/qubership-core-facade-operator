@@ -100,6 +100,16 @@
           "type": "string"
         }
       ]
+    },
+    "objectOrString": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "string"
+        }
+      ]
     }
   },
   "DEPLOYMENT_SESSION_ID": {
@@ -236,6 +246,33 @@
         10
       ],
       "title": "The MAX_CONCURRENT_RECONCILES schema"
+    },
+    "AFFINITY": {
+      "$id": "#/properties/AFFINITY",
+      "$ref": "#/definitions/objectOrString",
+      "title": "The AFFINITY schema",
+      "description": "Free-form Kubernetes Affinity settings (nodeAffinity, podAffinity, and/or podAntiAffinity). Use SERVICE_NAME where the service name is needed; the chart replaces it for the operator pod and keeps it in GATEWAY_AFFINITY_JSON_BASE64 for Go to replace per gateway. For CMDB, set ESCAPE_SEQUENCE=true.",
+      "default": {},
+      "internal": true,
+      "examples": [
+        {
+          "podAntiAffinity": {
+            "requiredDuringSchedulingIgnoredDuringExecution": [
+              {
+                "labelSelector": {
+                  "matchLabels": {
+                    "name": "SERVICE_NAME"
+                  }
+                },
+                "matchLabelKeys": [
+                  "pod-template-hash"
+                ],
+                "topologyKey": "topology.kubernetes.io/zone"
+              }
+            ]
+          }
+        }
+      ]
     },
     "CLOUD_TOPOLOGY_KEY": {
       "$id": "#/properties/CLOUD_TOPOLOGY_KEY",
@@ -408,7 +445,7 @@
       "$id": "#/properties/CLOUD_TOPOLOGIES",
       "type": "array",
       "title": "Topologies settings for topologySpreadConstraints",
-      "description": "Array of topologies settings for topologySpreadConstraints. Each array item must contain at least 'topologyKey' attribute. Other supported attributes are 'maxSkew' and 'whenUnsatisfiable' - optional.",
+      "description": "Array of topologies settings for topologySpreadConstraints. Each array item must contain at least 'topologyKey' attribute. Other supported attributes are 'maxSkew', 'minDomains', 'whenUnsatisfiable' and 'matchLabelKeys' - optional. minDomains is applied only when whenUnsatisfiable is DoNotSchedule.",
       "default": "- topologyKey: kubernetes.io/hostname",
       "internal": true,
       "examples": [

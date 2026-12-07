@@ -158,7 +158,8 @@ func TestDeploymentAffinityAndTopologyExtras(t *testing.T) {
 
 	minDomains := int32(2)
 	maxSkew := int32(1)
-	when := string(corev1.DoNotSchedule)
+	whenDoNotSchedule := string(corev1.DoNotSchedule)
+	whenScheduleAnyway := string(corev1.ScheduleAnyway)
 	affinity := &corev1.Affinity{
 		PodAntiAffinity: &corev1.PodAntiAffinity{
 			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{{
@@ -172,17 +173,30 @@ func TestDeploymentAffinityAndTopologyExtras(t *testing.T) {
 	facadeDeployment := &RouterDeployment{
 		GatewayName: "internal-gateway-service",
 		Affinity:    affinity,
-		CloudTopologies: []utils.CloudTopology{{
-			TopologyKey:       "topology.kubernetes.io/zone",
-			MaxSkew:           &maxSkew,
-			MinDomains:        &minDomains,
-			WhenUnsatisfiable: &when,
-			MatchLabelKeys:    []string{"pod-template-hash"},
-		}},
+		CloudTopologies: []utils.CloudTopology{
+			{
+				TopologyKey:       "topology.kubernetes.io/zone",
+				MaxSkew:           &maxSkew,
+				MinDomains:        &minDomains,
+				WhenUnsatisfiable: &whenDoNotSchedule,
+				MatchLabelKeys:    []string{"pod-template-hash"},
+			},
+			{
+				TopologyKey:       "kubernetes.io/hostname",
+				MaxSkew:           &maxSkew,
+				MinDomains:        &minDomains,
+				WhenUnsatisfiable: &whenScheduleAnyway,
+			},
+		},
 	}
 
 	kubDeployment := facadeDeployment.GetDeployment()
 	assert.Equal(t, affinity, kubDeployment.Spec.Template.Spec.Affinity)
-	assert.Equal(t, int32(2), *kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0].MinDomains)
-	assert.Equal(t, []string{"pod-template-hash"}, kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0].MatchLabelKeys)
+
+	zoneConstraint := kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0]
+	assert.Equal(t, int32(2), *zoneConstraint.MinDomains)
+	assert.Equal(t, []string{"pod-template-hash"}, zoneConstraint.MatchLabelKeys)
+
+	hostnameConstraint := kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[1]
+	assert.Nil(t, hostnameConstraint.MinDomains)
 }
