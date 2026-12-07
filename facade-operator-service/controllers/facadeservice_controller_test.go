@@ -768,6 +768,168 @@ func TestReconcile_shouldApplyCoreEgressGatewayMeshRouter_serviceNameIsEgressGat
 	assert.Equal(t, ctrl.Result{}, result)
 }
 
+func TestReconcile_shouldTakeOverEgressGateway_whenCoreEgressGatewayArrivesAfterEgressGateway(t *testing.T) {
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+
+	ctx := context.Background()
+	namespace := "poc01-bss"
+	publicGatewayImage := "frontend-gateway:test"
+	egressGatewayDeploymentName := facade.EgressGateway + utils.GatewaySuffix
+	coreEgressFacadeGatewayName := facade.CoreEgressGateway + utils.GatewaySuffix
+	utils.MonitoringEnabled = "true"
+
+	reconciler, deploymentClient, serviceClient, podMonitorClient, configMapClient, k8sClient, statusUpdater, readyService, commonCRClient, _, hpaClient := getFacadeServiceReconciler(mockCtrl)
+	// Use the real CRPriorityService to reproduce the priority takeover check
+	reconciler.base.crPriorityService = services.NewCRPriorityService(deploymentClient, commonCRClient)
+
+	egressReq := reconcile.Request{
+		NamespacedName: types.NamespacedName{Namespace: namespace, Name: facade.EgressGateway},
+	}
+	egressCR := &facadeV1Alpha.FacadeService{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "FacadeService",
+			APIVersion: "netcracker.com/v1alpha",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      facade.EgressGateway,
+			Namespace: namespace,
+			UID:       types.UID("egress-uid"),
+		},
+		Spec: facade.FacadeServiceSpec{
+			Port:                8080,
+			MasterConfiguration: true,
+			Env: facade.FacadeServiceEnv{
+				FacadeGatewayCpuLimit:      "100m",
+				FacadeGatewayCpuRequest:    "50m",
+				FacadeGatewayMemoryLimit:   "64Mi",
+				FacadeGatewayMemoryRequest: "64Mi",
+			},
+		},
+	}
+
+	coreEgressReq := reconcile.Request{
+		NamespacedName: types.NamespacedName{Namespace: namespace, Name: facade.CoreEgressGateway},
+	}
+	coreEgressCR := &facadeV1Alpha.FacadeService{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "FacadeService",
+			APIVersion: "netcracker.com/v1alpha",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      facade.CoreEgressGateway,
+			Namespace: namespace,
+			UID:       types.UID("core-egress-uid"),
+		},
+		Spec: facade.FacadeServiceSpec{
+			Port:                8080,
+			MasterConfiguration: true,
+			Gateway:             egressGatewayDeploymentName,
+			GatewayType:         facade.Egress,
+			Env: facade.FacadeServiceEnv{
+				FacadeGatewayCpuLimit:      "100m",
+				FacadeGatewayCpuRequest:    "50m",
+				FacadeGatewayMemoryLimit:   "64Mi",
+				FacadeGatewayMemoryRequest: "64Mi",
+			},
+		},
+	}
+
+	// Step 1: egress-gateway reconciles before core-egress-gateway exists and creates egress-gateway-gateway with masterCR=egress-gateway
+	var createdDeployment *v1.Deployment
+	gomock.InOrder(
+		k8sClient.EXPECT().Get(gomock.Any(), egressReq.NamespacedName, &facadeV1Alpha.FacadeService{}, &client.GetOptions{}).DoAndReturn(
+			func(_ context.Context, _ types.NamespacedName, fs *facadeV1Alpha.FacadeService, _ *client.GetOptions) error {
+				*fs = *egressCR
+				return nil
+			}),
+		commonCRClient.EXPECT().IsCRExistByName(gomock.Any(), egressReq, facade.CoreEgressGateway).Return(false, nil),
+		deploymentClient.EXPECT().GetMeshRouterDeployments(gomock.Any(), egressReq).Return(nil, nil),
+		readyService.EXPECT().IsUpdatingPhase(gomock.Any(), egressReq, egressCR).Return(false),
+		statusUpdater.EXPECT().SetUpdating(gomock.Any(), egressCR).Return(nil),
+		reconciler.base.controlPlaneClient.(*mock_restclient.MockControlPlaneClient).EXPECT().RegisterGateway(gomock.Any(), facade.EgressGateway, egressCR).Return(nil),
+		configMapClient.EXPECT().GetGatewayImage(gomock.Any(), egressReq).Return(publicGatewayImage, nil),
+		serviceClient.EXPECT().Apply(gomock.Any(), egressReq, gomock.Any()).Return(nil),
+		deploymentClient.EXPECT().Apply(gomock.Any(), egressReq, gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ ctrl.Request, dep *v1.Deployment) error {
+				createdDeployment = dep.DeepCopy()
+				return nil
+			}),
+		configMapClient.EXPECT().Apply(gomock.Any(), egressReq, gomock.Any()).Return(nil),
+		hpaClient.EXPECT().Create(gomock.Any(), egressReq, gomock.Any()).Return(nil),
+		podMonitorClient.EXPECT().Create(gomock.Any(), egressReq, gomock.Any()).Return(nil),
+		k8sClient.EXPECT().List(gomock.Any(), &v1beta1.IngressList{}, gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, list *v1beta1.IngressList, _ ...client.ListOption) error {
+				*list = v1beta1.IngressList{}
+				return nil
+			}),
+	)
+
+	res, err := reconciler.Reconcile(ctx, egressReq)
+	assert.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, res)
+	assert.NotNil(t, createdDeployment)
+	assert.Equal(t, facade.EgressGateway, createdDeployment.Labels[utils.MasterCR])
+	assert.Empty(t, createdDeployment.Labels[utils.MeshRouter])
+
+	// Step 2: core-egress-gateway arrives later while egress-gateway CR and its Deployment still exist
+	egressLastApplied := &utils.LastAppliedCr{
+		ApiVersion: egressCR.GetAPIVersion(),
+		Kind:       egressCR.GetKind(),
+		Name:       egressCR.GetName(),
+	}
+	deploymentClient.EXPECT().Get(gomock.Any(), coreEgressReq, egressGatewayDeploymentName).Return(createdDeployment, nil).AnyTimes()
+	commonCRClient.EXPECT().GetByLastAppliedCr(gomock.Any(), coreEgressReq, egressLastApplied).Return(egressCR, nil).AnyTimes()
+	commonCRClient.EXPECT().IsCRExistByName(gomock.Any(), coreEgressReq, facade.EgressGateway).Return(true, nil).AnyTimes()
+
+	var updatedDeployment *v1.Deployment
+	gomock.InOrder(
+		k8sClient.EXPECT().Get(gomock.Any(), coreEgressReq.NamespacedName, &facadeV1Alpha.FacadeService{}, &client.GetOptions{}).DoAndReturn(
+			func(_ context.Context, _ types.NamespacedName, fs *facadeV1Alpha.FacadeService, _ *client.GetOptions) error {
+				*fs = *coreEgressCR
+				return nil
+			}),
+		deploymentClient.EXPECT().GetMeshRouterDeployments(gomock.Any(), coreEgressReq).Return(nil, nil),
+		readyService.EXPECT().IsUpdatingPhase(gomock.Any(), coreEgressReq, coreEgressCR).Return(false),
+		statusUpdater.EXPECT().SetUpdating(gomock.Any(), coreEgressCR).Return(nil),
+		reconciler.base.controlPlaneClient.(*mock_restclient.MockControlPlaneClient).EXPECT().RegisterGateway(gomock.Any(), facade.CoreEgressGateway, coreEgressCR).Return(nil),
+		configMapClient.EXPECT().GetGatewayImage(gomock.Any(), coreEgressReq).Return(publicGatewayImage, nil),
+		serviceClient.EXPECT().EnsureShared(gomock.Any(), coreEgressReq, gomock.Any()).Return(nil),
+		deploymentClient.EXPECT().Apply(gomock.Any(), coreEgressReq, gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ ctrl.Request, dep *v1.Deployment) error {
+				updatedDeployment = dep.DeepCopy()
+				return nil
+			}),
+		configMapClient.EXPECT().Apply(gomock.Any(), coreEgressReq, gomock.Any()).Return(nil),
+		hpaClient.EXPECT().Create(gomock.Any(), coreEgressReq, gomock.Any()).Return(nil),
+		podMonitorClient.EXPECT().Create(gomock.Any(), coreEgressReq, gomock.Any()).Return(nil),
+		deploymentClient.EXPECT().IsFacadeGateway(gomock.Any(), coreEgressReq, coreEgressFacadeGatewayName).Return(false, nil),
+		k8sClient.EXPECT().List(gomock.Any(), &v1beta1.IngressList{}, gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, list *v1beta1.IngressList, _ ...client.ListOption) error {
+				*list = v1beta1.IngressList{}
+				return nil
+			}),
+	)
+
+	res, err = reconciler.Reconcile(ctx, coreEgressReq)
+	assert.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, res)
+	assert.NotNil(t, updatedDeployment)
+	assert.Equal(t, egressGatewayDeploymentName, updatedDeployment.Name)
+	assert.Equal(t, facade.CoreEgressGateway, updatedDeployment.Labels[utils.MasterCR])
+	assert.Equal(t, "true", updatedDeployment.Labels[utils.MeshRouter])
+	assert.Contains(t, updatedDeployment.Annotations[utils.LastAppliedCRAnnotation], facade.CoreEgressGateway)
+
+	var serviceNameEnv string
+	for _, env := range updatedDeployment.Spec.Template.Spec.Containers[0].Env {
+		if env.Name == "SERVICE_NAME_VARIABLE" {
+			serviceNameEnv = env.Value
+			break
+		}
+	}
+	assert.Equal(t, facade.EgressGateway, serviceNameEnv)
+}
+
 func TestReconcile_shouldDelete_whenNoErrors(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	defer mockCtrl.Finish()
