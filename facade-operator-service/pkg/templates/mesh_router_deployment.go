@@ -4,7 +4,6 @@ import (
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
 	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -35,7 +34,7 @@ type RouterDeployment struct {
 	IpBind                     string
 	MeshRouter                 bool
 	Replicas                   int32
-	CloudTopologies            []corev1.TopologySpreadConstraint
+	CloudTopologies            []utils.CloudTopology
 	CloudTopologyKey           string
 	Affinity                   *corev1.Affinity
 	XdsClusterHost             string
@@ -194,18 +193,28 @@ func (d RouterDeployment) getSecurityContext() *corev1.SecurityContext {
 }
 
 func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpreadConstraint {
-	constraints := slices.Clone(d.CloudTopologies)
-	if len(constraints) == 0 {
-		constraints = []corev1.TopologySpreadConstraint{{
+	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"name": d.GatewayName}}
+	if len(d.CloudTopologies) == 0 {
+		return []corev1.TopologySpreadConstraint{{
 			MaxSkew:           1,
 			TopologyKey:       d.CloudTopologyKey,
 			WhenUnsatisfiable: corev1.ScheduleAnyway,
+			LabelSelector:     selector,
 		}}
 	}
-	for i := range constraints {
-		constraints[i].LabelSelector = &metav1.LabelSelector{
-			MatchLabels: map[string]string{"name": d.GatewayName},
-		}
+
+	constraints := make([]corev1.TopologySpreadConstraint, 0, len(d.CloudTopologies))
+	for _, topology := range d.CloudTopologies {
+		constraints = append(constraints, corev1.TopologySpreadConstraint{
+			MaxSkew:            *topology.MaxSkew,
+			TopologyKey:        topology.TopologyKey,
+			WhenUnsatisfiable:  corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable),
+			LabelSelector:      selector.DeepCopy(),
+			MinDomains:         topology.MinDomains,
+			MatchLabelKeys:     topology.MatchLabelKeys,
+			NodeAffinityPolicy: topology.NodeAffinityPolicy,
+			NodeTaintsPolicy:   topology.NodeTaintsPolicy,
+		})
 	}
 	return constraints
 }

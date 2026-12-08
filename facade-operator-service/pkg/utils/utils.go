@@ -258,7 +258,17 @@ func (namedResLock *NamedResourceLock) Unlock(name string) {
 	namedResLock.lockedNames.Delete(name)
 }
 
-func GetCloudTopologies(ctx context.Context) []corev1.TopologySpreadConstraint {
+type CloudTopology struct {
+	TopologyKey        string                      `json:"topologyKey"`
+	MaxSkew            *int32                      `json:"maxSkew"`
+	MinDomains         *int32                      `json:"minDomains"`
+	WhenUnsatisfiable  *string                     `json:"whenUnsatisfiable"`
+	MatchLabelKeys     []string                    `json:"matchLabelKeys"`
+	NodeAffinityPolicy *corev1.NodeInclusionPolicy `json:"nodeAffinityPolicy"`
+	NodeTaintsPolicy   *corev1.NodeInclusionPolicy `json:"nodeTaintsPolicy"`
+}
+
+func GetCloudTopologies(ctx context.Context) []CloudTopology {
 	if CloudTopologiesJsonBase64 == "" {
 		return nil
 	}
@@ -267,30 +277,29 @@ func GetCloudTopologies(ctx context.Context) []corev1.TopologySpreadConstraint {
 		logger.ErrorC(ctx, "Failed to decode CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-	var entries []json.RawMessage
-	if err := json.Unmarshal(jsonBytes, &entries); err != nil {
+
+	var localCloudTopologies []CloudTopology
+	if err := json.Unmarshal(jsonBytes, &localCloudTopologies); err != nil {
 		logger.ErrorC(ctx, "Failed to parse CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-
-	constraints := make([]corev1.TopologySpreadConstraint, len(entries))
-	for i, entry := range entries {
-		constraint := &constraints[i]
-		constraint.MaxSkew = 1
-		constraint.WhenUnsatisfiable = corev1.ScheduleAnyway
-		if err := json.Unmarshal(entry, constraint); err != nil {
-			logger.ErrorC(ctx, "Failed to parse constraint %d in CLOUD_TOPOLOGIES_JSON_BASE64: %v", i, err)
-			return nil
-		}
-	}
-	if err := checkMandatoryParameters(constraints); err != nil {
+	if err := checkMandatoryParameters(localCloudTopologies); err != nil {
 		logger.ErrorC(ctx, "%v", err)
 		return nil
 	}
-	return constraints
+	for i := range localCloudTopologies {
+		topology := &localCloudTopologies[i]
+		if topology.MaxSkew == nil {
+			topology.MaxSkew = GetPointer(int32(1))
+		}
+		if topology.WhenUnsatisfiable == nil {
+			topology.WhenUnsatisfiable = GetPointer(string(corev1.ScheduleAnyway))
+		}
+	}
+	return localCloudTopologies
 }
 
-func checkMandatoryParameters(constraints []corev1.TopologySpreadConstraint) error {
+func checkMandatoryParameters(constraints []CloudTopology) error {
 	for i, constraint := range constraints {
 		if constraint.TopologyKey == "" {
 			return fmt.Errorf("CLOUD_TOPOLOGIES[%d].topologyKey is required", i)

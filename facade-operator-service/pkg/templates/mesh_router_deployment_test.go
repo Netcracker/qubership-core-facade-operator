@@ -165,24 +165,31 @@ func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
 			}},
 		},
 	}
-	constraint := corev1.TopologySpreadConstraint{
+	constraint := utils.CloudTopology{
+		TopologyKey:        "topology.kubernetes.io/zone",
+		MaxSkew:            utils.GetPointer(int32(2)),
+		MinDomains:         utils.GetPointer(int32(3)),
+		WhenUnsatisfiable:  utils.GetPointer(string(corev1.ScheduleAnyway)),
+		MatchLabelKeys:     []string{"name", "pod-template-hash"},
+		NodeAffinityPolicy: utils.GetPointer(corev1.NodeInclusionPolicyHonor),
+		NodeTaintsPolicy:   utils.GetPointer(corev1.NodeInclusionPolicyIgnore),
+	}
+	deployment := RouterDeployment{
+		GatewayName:     gatewayName,
+		Affinity:        affinity,
+		CloudTopologies: []utils.CloudTopology{constraint},
+	}
+	podSpec := deployment.GetDeployment().Spec.Template.Spec
+
+	assert.Equal(t, affinity, podSpec.Affinity)
+	assert.Equal(t, []corev1.TopologySpreadConstraint{{
 		TopologyKey:        "topology.kubernetes.io/zone",
 		MaxSkew:            2,
 		MinDomains:         utils.GetPointer(int32(3)),
 		WhenUnsatisfiable:  corev1.ScheduleAnyway,
 		MatchLabelKeys:     []string{"name", "pod-template-hash"},
 		NodeAffinityPolicy: utils.GetPointer(corev1.NodeInclusionPolicyHonor),
-	}
-	deployment := RouterDeployment{
-		GatewayName:     gatewayName,
-		Affinity:        affinity,
-		CloudTopologies: []corev1.TopologySpreadConstraint{constraint},
-	}
-	podSpec := deployment.GetDeployment().Spec.Template.Spec
-
-	expectedConstraint := constraint
-	expectedConstraint.LabelSelector = &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}}
-	assert.Equal(t, affinity, podSpec.Affinity)
-	assert.Equal(t, []corev1.TopologySpreadConstraint{expectedConstraint}, podSpec.TopologySpreadConstraints)
-	assert.Equal(t, constraint, deployment.CloudTopologies[0])
+		NodeTaintsPolicy:   utils.GetPointer(corev1.NodeInclusionPolicyIgnore),
+		LabelSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+	}}, podSpec.TopologySpreadConstraints)
 }
