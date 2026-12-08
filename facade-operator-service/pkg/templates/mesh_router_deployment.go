@@ -4,7 +4,6 @@ import (
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
 	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
-	"github.com/netcracker/qubership-core-lib-go/v3/logging"
 	"strconv"
 	"strings"
 
@@ -15,13 +14,10 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
-var (
-	logger            = logging.GetLogger("templates/mesh_router_deployment")
-	labelsToPropagate = []string{
-		"app.kubernetes.io/part-of",
-		"app.kubernetes.io/version",
-	}
-)
+var labelsToPropagate = []string{
+	"app.kubernetes.io/part-of",
+	"app.kubernetes.io/version",
+}
 
 type RouterDeployment struct {
 	ServiceName                string
@@ -197,60 +193,33 @@ func (d RouterDeployment) getSecurityContext() *corev1.SecurityContext {
 }
 
 func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpreadConstraint {
-	if d.CloudTopologies != nil {
-		var topologySpreadConstraints []corev1.TopologySpreadConstraint
-		for _, topology := range d.CloudTopologies {
-			constraint := corev1.TopologySpreadConstraint{
-				MaxSkew:           *topology.MaxSkew,
-				TopologyKey:       topology.TopologyKey,
-				WhenUnsatisfiable: corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable),
-				LabelSelector: &metav1.LabelSelector{
-					MatchLabels: map[string]string{"name": d.GatewayName},
-				},
-			}
-			// minDomains is valid only with DoNotSchedule; otherwise Kubernetes rejects the Deployment.
-			if topology.MinDomains != nil {
-				if *topology.MinDomains > 0 &&
-					topology.WhenUnsatisfiable != nil &&
-					corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable) == corev1.DoNotSchedule {
-					constraint.MinDomains = topology.MinDomains
-				} else {
-					whenUnsatisfiable := "<nil>"
-					if topology.WhenUnsatisfiable != nil {
-						whenUnsatisfiable = *topology.WhenUnsatisfiable
-					}
-					logger.Warnf("Skipping minDomains=%d for gateway %s topologyKey=%s: requires minDomains > 0 and whenUnsatisfiable=DoNotSchedule, got whenUnsatisfiable=%s",
-						*topology.MinDomains, d.GatewayName, topology.TopologyKey, whenUnsatisfiable,
-					)
-				}
-			}
-			// "name" is already in labelSelector.matchLabels; Kubernetes rejects it in matchLabelKeys too.
-			if keys := filterMatchLabelKeys(topology.MatchLabelKeys); len(keys) > 0 {
-				constraint.MatchLabelKeys = keys
-			}
-			topologySpreadConstraints = append(topologySpreadConstraints, constraint)
-		}
-		return topologySpreadConstraints
+	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"name": d.GatewayName}}
+	if len(d.CloudTopologies) == 0 {
+		return []corev1.TopologySpreadConstraint{{
+			MaxSkew:           1,
+			TopologyKey:       d.CloudTopologyKey,
+			WhenUnsatisfiable: corev1.ScheduleAnyway,
+			LabelSelector:     selector,
+		}}
 	}
 
-	return []corev1.TopologySpreadConstraint{{
-		MaxSkew:           1,
-		TopologyKey:       d.CloudTopologyKey,
-		WhenUnsatisfiable: corev1.ScheduleAnyway,
-		LabelSelector: &metav1.LabelSelector{
-			MatchLabels: map[string]string{"name": d.GatewayName},
-		},
-	}}
-}
-
-func filterMatchLabelKeys(keys []string) []string {
-	out := make([]string, 0, len(keys))
-	for _, k := range keys {
-		if k != "name" {
-			out = append(out, k)
+	constraints := make([]corev1.TopologySpreadConstraint, 0, len(d.CloudTopologies))
+	for _, topology := range d.CloudTopologies {
+		constraint := corev1.TopologySpreadConstraint{
+			MaxSkew:           *topology.MaxSkew,
+			TopologyKey:       topology.TopologyKey,
+			WhenUnsatisfiable: corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable),
+			LabelSelector:     selector.DeepCopy(),
 		}
+		if topology.MinDomains != nil {
+			constraint.MinDomains = topology.MinDomains
+		}
+		if topology.MatchLabelKeys != nil {
+			constraint.MatchLabelKeys = topology.MatchLabelKeys
+		}
+		constraints = append(constraints, constraint)
 	}
-	return out
+	return constraints
 }
 
 func (d RouterDeployment) getProbe(initialDelaySeconds, timeoutSeconds, periodSeconds, successThreshold, failureThreshold int32) *corev1.Probe {

@@ -152,76 +152,62 @@ func TestDeploymentCustomLabels(t *testing.T) {
 	assert.Equal(t, actualLabels["app.kubernetes.io/part-of"], fsLabelPartOf)
 }
 
-func TestDeploymentAffinityAndTopologyExtras(t *testing.T) {
-	os.Setenv("LOG_LEVEL", "info")
+func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
+	t.Setenv("LOG_LEVEL", "info")
 	configloader.Init(configloader.EnvPropertySource())
 
-	minDomains := int32(2)
-	maxSkew := int32(1)
-	whenDoNotSchedule := string(corev1.DoNotSchedule)
-	whenScheduleAnyway := string(corev1.ScheduleAnyway)
+	const gatewayName = "internal-gateway-service"
 	affinity := &corev1.Affinity{
 		PodAntiAffinity: &corev1.PodAntiAffinity{
 			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{{
-				LabelSelector: &metav1.LabelSelector{
-					MatchLabels: map[string]string{"name": "internal-gateway-service"},
-				},
-				TopologyKey: "topology.kubernetes.io/zone",
+				LabelSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+				TopologyKey:   "topology.kubernetes.io/zone",
 			}},
 		},
 	}
-	facadeDeployment := &RouterDeployment{
-		GatewayName: "internal-gateway-service",
-		Affinity:    affinity,
-		CloudTopologies: []utils.CloudTopology{
-			{
-				TopologyKey:       "topology.kubernetes.io/zone",
-				MaxSkew:           &maxSkew,
-				MinDomains:        &minDomains,
-				WhenUnsatisfiable: &whenDoNotSchedule,
-				MatchLabelKeys:    []string{"pod-template-hash"},
-			},
-			{
-				TopologyKey:       "kubernetes.io/hostname",
-				MaxSkew:           &maxSkew,
-				MinDomains:        &minDomains,
-				WhenUnsatisfiable: &whenScheduleAnyway,
-			},
-		},
+	constraint := utils.CloudTopology{
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           utils.GetPointer(int32(2)),
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.ScheduleAnyway)),
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
 	}
+	deployment := RouterDeployment{
+		GatewayName:     gatewayName,
+		Affinity:        affinity,
+		CloudTopologies: []utils.CloudTopology{constraint},
+	}
+	podSpec := deployment.GetDeployment().Spec.Template.Spec
 
-	kubDeployment := facadeDeployment.GetDeployment()
-	assert.Equal(t, affinity, kubDeployment.Spec.Template.Spec.Affinity)
-
-	zoneConstraint := kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[0]
-	assert.Equal(t, int32(2), *zoneConstraint.MinDomains)
-	assert.Equal(t, []string{"pod-template-hash"}, zoneConstraint.MatchLabelKeys)
-
-	hostnameConstraint := kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[1]
-	assert.Nil(t, hostnameConstraint.MinDomains)
+	assert.Equal(t, affinity, podSpec.Affinity)
+	assert.Equal(t, []corev1.TopologySpreadConstraint{{
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           2,
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: corev1.ScheduleAnyway,
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
+		LabelSelector:     &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+	}}, podSpec.TopologySpreadConstraints)
 }
 
-func TestTopologySpreadSkipsInvalidMinDomainsAndNameMatchLabelKey(t *testing.T) {
-	os.Setenv("LOG_LEVEL", "info")
-	configloader.Init(configloader.EnvPropertySource())
-
-	negativeMinDomains := int32(-1)
-	maxSkew := int32(1)
-	whenDoNotSchedule := string(corev1.DoNotSchedule)
-	facadeDeployment := &RouterDeployment{
-		GatewayName: "internal-gateway-service",
-		CloudTopologies: []utils.CloudTopology{
-			{
-				TopologyKey:       "topology.kubernetes.io/zone",
-				MaxSkew:           &maxSkew,
-				MinDomains:        &negativeMinDomains,
-				WhenUnsatisfiable: &whenDoNotSchedule,
-				MatchLabelKeys:    []string{"name", "pod-template-hash"},
-			},
-		},
+func TestTopologySpreadConstraintOptionalFields(t *testing.T) {
+	topology := utils.CloudTopology{
+		TopologyKey:       "kubernetes.io/hostname",
+		MaxSkew:           utils.GetPointer(int32(1)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.DoNotSchedule)),
 	}
+	withExplicitValues := topology
+	withExplicitValues.MinDomains = utils.GetPointer(int32(0))
+	withExplicitValues.MatchLabelKeys = []string{}
 
-	constraint := facadeDeployment.GetDeployment().Spec.Template.Spec.TopologySpreadConstraints[0]
-	assert.Nil(t, constraint.MinDomains)
-	assert.Equal(t, []string{"pod-template-hash"}, constraint.MatchLabelKeys)
+	deployment := RouterDeployment{
+		GatewayName:     "internal-gateway-service",
+		CloudTopologies: []utils.CloudTopology{topology, withExplicitValues},
+	}
+	constraints := deployment.getTopologySpreadConstraints()
+
+	assert.Nil(t, constraints[0].MinDomains)
+	assert.Nil(t, constraints[0].MatchLabelKeys)
+	assert.Equal(t, utils.GetPointer(int32(0)), constraints[1].MinDomains)
+	assert.Equal(t, []string{}, constraints[1].MatchLabelKeys)
 }

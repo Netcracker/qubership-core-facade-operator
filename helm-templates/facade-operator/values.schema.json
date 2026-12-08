@@ -251,7 +251,7 @@
       "$id": "#/properties/AFFINITY",
       "$ref": "#/definitions/objectOrString",
       "title": "The AFFINITY schema",
-      "description": "Free-form Kubernetes Affinity settings (nodeAffinity, podAffinity, and/or podAntiAffinity). Use SERVICE_NAME where the service name is needed; the chart replaces it for the operator pod and keeps it in GATEWAY_AFFINITY_JSON_BASE64 for Go to replace per gateway. For CMDB, set ESCAPE_SEQUENCE=true.",
+      "description": "Kubernetes affinity settings as an object, a YAML or JSON string, or the output of Map.toString(). Use SERVICE_NAME where a workload name is needed. The chart substitutes the operator name in its Pod template and preserves the placeholder for each gateway.",
       "default": {},
       "internal": true,
       "examples": [
@@ -445,11 +445,17 @@
       "$id": "#/properties/CLOUD_TOPOLOGIES",
       "type": "array",
       "title": "Topologies settings for topologySpreadConstraints",
-      "description": "Array of topologies settings for topologySpreadConstraints. Each array item must contain at least 'topologyKey' attribute. Other supported attributes are 'maxSkew', 'minDomains', 'whenUnsatisfiable' and 'matchLabelKeys' - optional. minDomains is applied only when whenUnsatisfiable is DoNotSchedule.",
-      "default": "- topologyKey: kubernetes.io/hostname",
+      "description": "Kubernetes topology spread constraints. Supply topologyKey for each entry. If omitted, maxSkew defaults to 1 and whenUnsatisfiable defaults to ScheduleAnyway. Ensure minDomains is positive and use it only with whenUnsatisfiable set to DoNotSchedule. Exclude name from matchLabelKeys because the workload template adds it to labelSelector. The installer is responsible for supplying valid constraints.",
+      "default": [],
       "internal": true,
       "examples": [
-        "- topologyKey: kubernetes.io/hostname"
+        [
+          {
+            "topologyKey": "kubernetes.io/hostname",
+            "maxSkew": 1,
+            "whenUnsatisfiable": "ScheduleAnyway"
+          }
+        ]
       ]
     },
     "K8S_SERVICE_TYPE": {

@@ -266,37 +266,44 @@ type CloudTopology struct {
 	MatchLabelKeys    []string `json:"matchLabelKeys"`
 }
 
-var cloudTopologies []CloudTopology
-
 func GetCloudTopologies(ctx context.Context) []CloudTopology {
 	if CloudTopologiesJsonBase64 == "" {
 		return nil
 	}
-	if cloudTopologies != nil {
-		return cloudTopologies
-	}
 	jsonBytes, err := base64.StdEncoding.DecodeString(CloudTopologiesJsonBase64)
 	if err != nil {
-		logger.ErrorC(ctx, "Error during decoding env variable CLOUD_TOPOLOGIES: %v", err)
+		logger.ErrorC(ctx, "Failed to decode CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
 
 	var localCloudTopologies []CloudTopology
-	err = json.Unmarshal(jsonBytes, &localCloudTopologies)
-	if err != nil {
-		logger.ErrorC(ctx, "Error during unmarshaling env variable CLOUD_TOPOLOGIES: %v", err)
+	if err := json.Unmarshal(jsonBytes, &localCloudTopologies); err != nil {
+		logger.ErrorC(ctx, "Failed to parse CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-
-	err = checkMandatoryParameters(localCloudTopologies)
-	if err != nil {
-		logger.ErrorC(ctx, "Error during checking CLOUD_TOPOLOGIES: %v", err)
+	if err := checkMandatoryParameters(localCloudTopologies); err != nil {
+		logger.ErrorC(ctx, "%v", err)
 		return nil
 	}
+	for i := range localCloudTopologies {
+		topology := &localCloudTopologies[i]
+		if topology.MaxSkew == nil {
+			topology.MaxSkew = GetPointer(int32(1))
+		}
+		if topology.WhenUnsatisfiable == nil {
+			topology.WhenUnsatisfiable = GetPointer(string(corev1.ScheduleAnyway))
+		}
+	}
+	return localCloudTopologies
+}
 
-	setDefaults(localCloudTopologies)
-	cloudTopologies = localCloudTopologies
-	return cloudTopologies
+func checkMandatoryParameters(constraints []CloudTopology) error {
+	for i, constraint := range constraints {
+		if constraint.TopologyKey == "" {
+			return fmt.Errorf("CLOUD_TOPOLOGIES[%d].topologyKey is required", i)
+		}
+	}
+	return nil
 }
 
 // GetGatewayAffinity decodes GATEWAY_AFFINITY_JSON_BASE64 and replaces SERVICE_NAME with the gateway name.
@@ -316,26 +323,4 @@ func GetGatewayAffinity(ctx context.Context, gatewayName string) *corev1.Affinit
 		return nil
 	}
 	return &affinity
-}
-
-func checkMandatoryParameters(cloudTopologies []CloudTopology) error {
-	for _, v := range cloudTopologies {
-		if v.TopologyKey == "" {
-			return fmt.Errorf("parameter CLOUD_TOPOLOGIES does't contain mandatory field 'topologyKey'")
-		}
-	}
-	return nil
-}
-
-func setDefaults(cloudTopologies []CloudTopology) {
-	defaultMaxSkew := int32(1)
-	defaultWhenUnsatisfiable := string(corev1.ScheduleAnyway)
-	for i, v := range cloudTopologies {
-		if v.MaxSkew == nil {
-			cloudTopologies[i].MaxSkew = &defaultMaxSkew
-		}
-		if v.WhenUnsatisfiable == nil {
-			cloudTopologies[i].WhenUnsatisfiable = &defaultWhenUnsatisfiable
-		}
-	}
 }
