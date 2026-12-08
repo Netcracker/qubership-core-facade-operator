@@ -1,13 +1,15 @@
 package templates
 
 import (
-	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
-	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
-	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
 	"os"
 	"testing"
 
+	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
+	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
+	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
 	"github.com/stretchr/testify/assert"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestReadOnlyContainerEnabled(t *testing.T) {
@@ -148,4 +150,64 @@ func TestDeploymentCustomLabels(t *testing.T) {
 	assert.Equal(t, actualLabels["name"], fsLabelName)
 	assert.Equal(t, actualLabels["app.kubernetes.io/name"], fsLabelKubIOName)
 	assert.Equal(t, actualLabels["app.kubernetes.io/part-of"], fsLabelPartOf)
+}
+
+func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
+	t.Setenv("LOG_LEVEL", "info")
+	configloader.Init(configloader.EnvPropertySource())
+
+	const gatewayName = "internal-gateway-service"
+	affinity := &corev1.Affinity{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{{
+				LabelSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+				TopologyKey:   "topology.kubernetes.io/zone",
+			}},
+		},
+	}
+	constraint := utils.CloudTopology{
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           utils.GetPointer(int32(2)),
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.ScheduleAnyway)),
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
+	}
+	deployment := RouterDeployment{
+		GatewayName:     gatewayName,
+		Affinity:        affinity,
+		CloudTopologies: []utils.CloudTopology{constraint},
+	}
+	podSpec := deployment.GetDeployment().Spec.Template.Spec
+
+	assert.Equal(t, affinity, podSpec.Affinity)
+	assert.Equal(t, []corev1.TopologySpreadConstraint{{
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           2,
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: corev1.ScheduleAnyway,
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
+		LabelSelector:     &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+	}}, podSpec.TopologySpreadConstraints)
+}
+
+func TestTopologySpreadConstraintOptionalFields(t *testing.T) {
+	topology := utils.CloudTopology{
+		TopologyKey:       "kubernetes.io/hostname",
+		MaxSkew:           utils.GetPointer(int32(1)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.DoNotSchedule)),
+	}
+	withExplicitValues := topology
+	withExplicitValues.MinDomains = utils.GetPointer(int32(0))
+	withExplicitValues.MatchLabelKeys = []string{}
+
+	deployment := RouterDeployment{
+		GatewayName:     "internal-gateway-service",
+		CloudTopologies: []utils.CloudTopology{topology, withExplicitValues},
+	}
+	constraints := deployment.getTopologySpreadConstraints()
+
+	assert.Nil(t, constraints[0].MinDomains)
+	assert.Nil(t, constraints[0].MatchLabelKeys)
+	assert.Equal(t, utils.GetPointer(int32(0)), constraints[1].MinDomains)
+	assert.Equal(t, []string{}, constraints[1].MatchLabelKeys)
 }
