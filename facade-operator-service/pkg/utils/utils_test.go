@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
 	facadeV1Alpha "github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade/v1alpha"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -256,86 +258,38 @@ func TestStringToIntValueOrDefault(t *testing.T) {
 }
 
 func TestGetCloudTopologies(t *testing.T) {
-	//[{"maxSkew":5,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"},{"maxSkew":10,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway"}]
-	CloudTopologiesJsonBase64 = "W3sibWF4U2tldyI6NSwidG9wb2xvZ3lLZXkiOiJ0b3BvbG9neS5rdWJlcm5ldGVzLmlvL3pvbmUiLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IkRvTm90U2NoZWR1bGUifSx7Im1heFNrZXciOjEwLCJ0b3BvbG9neUtleSI6Imt1YmVybmV0ZXMuaW8vaG9zdG5hbWUiLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IlNjaGVkdWxlQW55d2F5In1d"
+	original := CloudTopologiesJsonBase64
+	t.Cleanup(func() { CloudTopologiesJsonBase64 = original })
 
-	expectedTopology1 := CloudTopology{
-		MaxSkew:           GetPointer(int32(5)),
-		TopologyKey:       "topology.kubernetes.io/zone",
-		WhenUnsatisfiable: GetPointer("DoNotSchedule"),
-	}
-	expectedTopology2 := CloudTopology{
-		MaxSkew:           GetPointer(int32(10)),
-		TopologyKey:       "kubernetes.io/hostname",
-		WhenUnsatisfiable: GetPointer("ScheduleAnyway"),
-	}
+	t.Run("decodes constraints without changing the supplied fields", func(t *testing.T) {
+		payload := `[{"topologyKey":"topology.kubernetes.io/zone","maxSkew":2,"whenUnsatisfiable":"ScheduleAnyway","minDomains":3,"matchLabelKeys":["name","pod-template-hash"],"nodeAffinityPolicy":"Honor"},{"topologyKey":"kubernetes.io/hostname"}]`
+		CloudTopologiesJsonBase64 = base64.StdEncoding.EncodeToString([]byte(payload))
 
-	actualTopologies := GetCloudTopologies(context.Background())
+		assert.Equal(t, []corev1.TopologySpreadConstraint{
+			{
+				TopologyKey:        "topology.kubernetes.io/zone",
+				MaxSkew:            2,
+				WhenUnsatisfiable:  corev1.ScheduleAnyway,
+				MinDomains:         GetPointer(int32(3)),
+				MatchLabelKeys:     []string{"name", "pod-template-hash"},
+				NodeAffinityPolicy: GetPointer(corev1.NodeInclusionPolicyHonor),
+			},
+			{TopologyKey: "kubernetes.io/hostname"},
+		}, GetCloudTopologies(context.Background()))
+	})
 
-	assert.Contains(t, actualTopologies, expectedTopology1)
-	assert.Contains(t, actualTopologies, expectedTopology2)
-	cloudTopologies = nil
+	t.Run("empty configuration", func(t *testing.T) {
+		CloudTopologiesJsonBase64 = ""
+		assert.Nil(t, GetCloudTopologies(context.Background()))
+	})
 
-	//[{"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"},{"topologyKey":"kubernetes.io/hostname"}]
-	CloudTopologiesJsonBase64 = "W3sidG9wb2xvZ3lLZXkiOiJ0b3BvbG9neS5rdWJlcm5ldGVzLmlvL3pvbmUiLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IkRvTm90U2NoZWR1bGUifSx7InRvcG9sb2d5S2V5Ijoia3ViZXJuZXRlcy5pby9ob3N0bmFtZSJ9XQ=="
-	expectedTopology1 = CloudTopology{
-		MaxSkew:           GetPointer(int32(1)),
-		TopologyKey:       "topology.kubernetes.io/zone",
-		WhenUnsatisfiable: GetPointer("DoNotSchedule"),
-	}
-	expectedTopology2 = CloudTopology{
-		MaxSkew:           GetPointer(int32(1)),
-		TopologyKey:       "kubernetes.io/hostname",
-		WhenUnsatisfiable: GetPointer("ScheduleAnyway"),
-	}
+	t.Run("malformed payload", func(t *testing.T) {
+		CloudTopologiesJsonBase64 = "not-base64"
+		assert.Nil(t, GetCloudTopologies(context.Background()))
 
-	actualTopologies = GetCloudTopologies(context.Background())
-
-	assert.Contains(t, actualTopologies, expectedTopology1)
-	assert.Contains(t, actualTopologies, expectedTopology2)
-	cloudTopologies = nil
-
-	//[{"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"}]
-	CloudTopologiesJsonBase64 = "W3sidG9wb2xvZ3lLZXkiOiJ0b3BvbG9neS5rdWJlcm5ldGVzLmlvL3pvbmUiLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IkRvTm90U2NoZWR1bGUifV0="
-	expectedTopology1 = CloudTopology{
-		MaxSkew:           GetPointer(int32(1)),
-		TopologyKey:       "topology.kubernetes.io/zone",
-		WhenUnsatisfiable: GetPointer("DoNotSchedule"),
-	}
-
-	actualTopologies = GetCloudTopologies(context.Background())
-
-	assert.Contains(t, actualTopologies, expectedTopology1)
-	cloudTopologies = nil
-
-	//empty
-	CloudTopologiesJsonBase64 = ""
-
-	actualTopologies = GetCloudTopologies(context.Background())
-	assert.Nil(t, actualTopologies)
-
-	//Mandatory field topologyKey is absent [{"maxSkew":5,"whenUnsatisfiable":"DoNotSchedule"}]
-	CloudTopologiesJsonBase64 = "W3sibWF4U2tldyI6NSwid2hlblVuc2F0aXNmaWFibGUiOiJEb05vdFNjaGVkdWxlIn1d"
-
-	actualTopologies = GetCloudTopologies(context.Background())
-	assert.Nil(t, actualTopologies)
-	//Check twice
-	actualTopologies = GetCloudTopologies(context.Background())
-	assert.Nil(t, actualTopologies)
-
-	//[{"topologyKey":"topology.kubernetes.io/zone","maxSkew":1,"minDomains":2,"whenUnsatisfiable":"DoNotSchedule","matchLabelKeys":["pod-template-hash"]}]
-	cloudTopologies = nil
-	CloudTopologiesJsonBase64 = "W3sidG9wb2xvZ3lLZXkiOiJ0b3BvbG9neS5rdWJlcm5ldGVzLmlvL3pvbmUiLCJtYXhTa2V3IjoxLCJtaW5Eb21haW5zIjoyLCJ3aGVuVW5zYXRpc2ZpYWJsZSI6IkRvTm90U2NoZWR1bGUiLCJtYXRjaExhYmVsS2V5cyI6WyJwb2QtdGVtcGxhdGUtaGFzaCJdfV0="
-	expectedWithExtras := CloudTopology{
-		MaxSkew:           GetPointer(int32(1)),
-		MinDomains:        GetPointer(int32(2)),
-		TopologyKey:       "topology.kubernetes.io/zone",
-		WhenUnsatisfiable: GetPointer("DoNotSchedule"),
-		MatchLabelKeys:    []string{"pod-template-hash"},
-	}
-	actualTopologies = GetCloudTopologies(context.Background())
-	assert.Contains(t, actualTopologies, expectedWithExtras)
-	cloudTopologies = nil
+		CloudTopologiesJsonBase64 = base64.StdEncoding.EncodeToString([]byte("not-json"))
+		assert.Nil(t, GetCloudTopologies(context.Background()))
+	})
 }
 
 func TestGetGatewayAffinity(t *testing.T) {

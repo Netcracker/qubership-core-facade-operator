@@ -258,45 +258,21 @@ func (namedResLock *NamedResourceLock) Unlock(name string) {
 	namedResLock.lockedNames.Delete(name)
 }
 
-type CloudTopology struct {
-	TopologyKey       string   `json:"topologyKey"`
-	MaxSkew           *int32   `json:"maxSkew"`
-	MinDomains        *int32   `json:"minDomains"`
-	WhenUnsatisfiable *string  `json:"whenUnsatisfiable"`
-	MatchLabelKeys    []string `json:"matchLabelKeys"`
-}
-
-var cloudTopologies []CloudTopology
-
-func GetCloudTopologies(ctx context.Context) []CloudTopology {
+func GetCloudTopologies(ctx context.Context) []corev1.TopologySpreadConstraint {
 	if CloudTopologiesJsonBase64 == "" {
 		return nil
 	}
-	if cloudTopologies != nil {
-		return cloudTopologies
-	}
 	jsonBytes, err := base64.StdEncoding.DecodeString(CloudTopologiesJsonBase64)
 	if err != nil {
-		logger.ErrorC(ctx, "Error during decoding env variable CLOUD_TOPOLOGIES: %v", err)
+		logger.ErrorC(ctx, "Failed to decode CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-
-	var localCloudTopologies []CloudTopology
-	err = json.Unmarshal(jsonBytes, &localCloudTopologies)
-	if err != nil {
-		logger.ErrorC(ctx, "Error during unmarshaling env variable CLOUD_TOPOLOGIES: %v", err)
+	var constraints []corev1.TopologySpreadConstraint
+	if err := json.Unmarshal(jsonBytes, &constraints); err != nil {
+		logger.ErrorC(ctx, "Failed to parse CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-
-	err = checkMandatoryParameters(localCloudTopologies)
-	if err != nil {
-		logger.ErrorC(ctx, "Error during checking CLOUD_TOPOLOGIES: %v", err)
-		return nil
-	}
-
-	setDefaults(localCloudTopologies)
-	cloudTopologies = localCloudTopologies
-	return cloudTopologies
+	return constraints
 }
 
 // GetGatewayAffinity decodes GATEWAY_AFFINITY_JSON_BASE64 and replaces SERVICE_NAME with the gateway name.
@@ -316,26 +292,4 @@ func GetGatewayAffinity(ctx context.Context, gatewayName string) *corev1.Affinit
 		return nil
 	}
 	return &affinity
-}
-
-func checkMandatoryParameters(cloudTopologies []CloudTopology) error {
-	for _, v := range cloudTopologies {
-		if v.TopologyKey == "" {
-			return fmt.Errorf("parameter CLOUD_TOPOLOGIES does't contain mandatory field 'topologyKey'")
-		}
-	}
-	return nil
-}
-
-func setDefaults(cloudTopologies []CloudTopology) {
-	defaultMaxSkew := int32(1)
-	defaultWhenUnsatisfiable := string(corev1.ScheduleAnyway)
-	for i, v := range cloudTopologies {
-		if v.MaxSkew == nil {
-			cloudTopologies[i].MaxSkew = &defaultMaxSkew
-		}
-		if v.WhenUnsatisfiable == nil {
-			cloudTopologies[i].WhenUnsatisfiable = &defaultWhenUnsatisfiable
-		}
-	}
 }

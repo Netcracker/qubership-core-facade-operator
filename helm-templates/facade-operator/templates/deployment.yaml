@@ -1,3 +1,4 @@
+{{- $affinityJSON := include "facade-operator.affinityJSON" .Values.AFFINITY }}
 ---
 kind: Deployment
 apiVersion: apps/v1
@@ -140,16 +141,9 @@ spec:
                 -   name: CLOUD_TOPOLOGIES_JSON_BASE64
                     value: {{ .Values.CLOUD_TOPOLOGIES | toJson | b64enc }}
 {{- end }}
-{{- if and .Values.AFFINITY (not (empty .Values.AFFINITY)) }}
-{{- $gatewayAffinity := .Values.AFFINITY }}
-{{- if kindIs "string" $gatewayAffinity }}
-  {{- /* Keep SERVICE_NAME for Go; fix Map.toString and keep label values as strings. */}}
-  {{- $gatewayAffinity = $gatewayAffinity | replace "=" ": " | include "cloud-core.affinity.quoteScalars" | fromYaml }}
-{{- else }}
-  {{- $gatewayAffinity = $gatewayAffinity | toJson | include "cloud-core.affinity.quoteScalars" | fromYaml }}
-{{- end }}
+{{- if $affinityJSON }}
                 -   name: GATEWAY_AFFINITY_JSON_BASE64
-                    value: {{ $gatewayAffinity | toJson | b64enc }}
+                    value: {{ $affinityJSON | b64enc | quote }}
 {{- end }}
                 -   name: K8S_SERVICE_TYPE
                     value: '{{ .Values.K8S_SERVICE_TYPE }}'
@@ -195,33 +189,14 @@ spec:
                       drop:
                         - ALL
             serviceAccountName: {{ .Values.SERVICE_NAME }}
-{{- with include "cloud-core.affinity" . }}
-{{ . | nindent 12 }}
+{{- if $affinityJSON }}
+            affinity:
+{{ replace "SERVICE_NAME" .Values.SERVICE_NAME $affinityJSON | mustFromJson | toYaml | indent 14 }}
 {{- end }}
             topologySpreadConstraints:
-{{- if .Values.CLOUD_TOPOLOGIES }}
-{{- range $v := .Values.CLOUD_TOPOLOGIES }}
-{{- $whenUnsatisfiable := $v.whenUnsatisfiable | default "ScheduleAnyway" }}
-{{- $matchLabelKeys := without ($v.matchLabelKeys | default list) "name" }}
-              - topologyKey: {{ $v.topologyKey }}
-                maxSkew: {{ $v.maxSkew | default 1 }}
-{{- if and (gt (int $v.minDomains) 0) (eq $whenUnsatisfiable "DoNotSchedule") }}
-                minDomains: {{ int $v.minDomains }}
-{{- end }}
-                whenUnsatisfiable: {{ $whenUnsatisfiable }}
-                labelSelector:
-                  matchLabels:
-                    name: "{{ $.Values.SERVICE_NAME }}"
-{{- if $matchLabelKeys }}
-                matchLabelKeys:
-{{ toYaml $matchLabelKeys | indent 18 }}
-{{- end }}
-{{- end }}
-{{- else }}
-              - maxSkew: 1
-                topologyKey: "{{ .Values.CLOUD_TOPOLOGY_KEY }}"
-                whenUnsatisfiable: ScheduleAnyway
-                labelSelector:
-                  matchLabels:
-                    name: "{{ .Values.SERVICE_NAME }}"
+{{- $defaultTopology := dict "topologyKey" .Values.CLOUD_TOPOLOGY_KEY "maxSkew" 1 "whenUnsatisfiable" "ScheduleAnyway" }}
+{{- $selector := dict "matchLabels" (dict "name" .Values.SERVICE_NAME) }}
+{{- range .Values.CLOUD_TOPOLOGIES | default (list $defaultTopology) }}
+{{- $constraint := set (deepCopy .) "labelSelector" $selector }}
+{{- list $constraint | toYaml | nindent 14 }}
 {{- end }}
