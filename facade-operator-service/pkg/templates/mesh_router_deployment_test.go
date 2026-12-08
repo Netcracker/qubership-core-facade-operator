@@ -189,3 +189,25 @@ func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
 		LabelSelector:     &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
 	}}, podSpec.TopologySpreadConstraints)
 }
+
+func TestTopologySpreadConstraintOptionalFields(t *testing.T) {
+	topology := utils.CloudTopology{
+		TopologyKey:       "kubernetes.io/hostname",
+		MaxSkew:           utils.GetPointer(int32(1)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.DoNotSchedule)),
+	}
+	withExplicitValues := topology
+	withExplicitValues.MinDomains = utils.GetPointer(int32(0))
+	withExplicitValues.MatchLabelKeys = []string{}
+
+	deployment := RouterDeployment{
+		GatewayName:     "internal-gateway-service",
+		CloudTopologies: []utils.CloudTopology{topology, withExplicitValues},
+	}
+	constraints := deployment.getTopologySpreadConstraints()
+
+	assert.Nil(t, constraints[0].MinDomains)
+	assert.Nil(t, constraints[0].MatchLabelKeys)
+	assert.Equal(t, utils.GetPointer(int32(0)), constraints[1].MinDomains)
+	assert.Equal(t, []string{}, constraints[1].MatchLabelKeys)
+}

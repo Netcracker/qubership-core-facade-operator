@@ -205,14 +205,19 @@ func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpread
 
 	constraints := make([]corev1.TopologySpreadConstraint, 0, len(d.CloudTopologies))
 	for _, topology := range d.CloudTopologies {
-		constraints = append(constraints, corev1.TopologySpreadConstraint{
+		constraint := corev1.TopologySpreadConstraint{
 			MaxSkew:           *topology.MaxSkew,
 			TopologyKey:       topology.TopologyKey,
 			WhenUnsatisfiable: corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable),
 			LabelSelector:     selector.DeepCopy(),
-			MinDomains:        topology.MinDomains,
-			MatchLabelKeys:    topology.MatchLabelKeys,
-		})
+		}
+		if topology.MinDomains != nil {
+			constraint.MinDomains = topology.MinDomains
+		}
+		if topology.MatchLabelKeys != nil {
+			constraint.MatchLabelKeys = topology.MatchLabelKeys
+		}
+		constraints = append(constraints, constraint)
 	}
 	return constraints
 }
