@@ -148,6 +148,10 @@ spec:
                 -   name: CONSUL_URL
                     value: '{{ .Values.CONSUL_URL }}'
                     {{ end }}
+{{- if .Values.METRIC_RELABELING }}
+                -   name: METRIC_RELABELING
+                    value: {{ .Values.METRIC_RELABELING | toJson | b64enc }}
+{{- end }}
                 resources:
                     requests:
                         cpu: {{ .Values.CPU_REQUEST }}
