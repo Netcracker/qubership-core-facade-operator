@@ -198,5 +198,11 @@ spec:
 {{- $selector := dict "matchLabels" (dict "name" .Values.SERVICE_NAME) }}
 {{- range .Values.CLOUD_TOPOLOGIES | default (list $defaultTopology) }}
 {{- $constraint := set (deepCopy .) "labelSelector" $selector }}
+{{- if eq (index $constraint "maxSkew") nil }}
+  {{- $_ := set $constraint "maxSkew" 1 }}
+{{- end }}
+{{- if eq (index $constraint "whenUnsatisfiable") nil }}
+  {{- $_ := set $constraint "whenUnsatisfiable" "ScheduleAnyway" }}
+{{- end }}
 {{- list $constraint | toYaml | nindent 14 }}
 {{- end }}

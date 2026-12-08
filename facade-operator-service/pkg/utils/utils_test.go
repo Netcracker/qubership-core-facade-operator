@@ -261,8 +261,8 @@ func TestGetCloudTopologies(t *testing.T) {
 	original := CloudTopologiesJsonBase64
 	t.Cleanup(func() { CloudTopologiesJsonBase64 = original })
 
-	t.Run("decodes constraints without changing the supplied fields", func(t *testing.T) {
-		payload := `[{"topologyKey":"topology.kubernetes.io/zone","maxSkew":2,"whenUnsatisfiable":"ScheduleAnyway","minDomains":3,"matchLabelKeys":["name","pod-template-hash"],"nodeAffinityPolicy":"Honor"},{"topologyKey":"kubernetes.io/hostname"}]`
+	t.Run("defaults omitted fields and preserves supplied values", func(t *testing.T) {
+		payload := `[{"topologyKey":"topology.kubernetes.io/zone","maxSkew":2,"whenUnsatisfiable":"ScheduleAnyway","minDomains":3,"matchLabelKeys":["name","pod-template-hash"],"nodeAffinityPolicy":"Honor"},{"topologyKey":"kubernetes.io/hostname"},{"topologyKey":"example.com/rack","maxSkew":0,"whenUnsatisfiable":""}]`
 		CloudTopologiesJsonBase64 = base64.StdEncoding.EncodeToString([]byte(payload))
 
 		assert.Equal(t, []corev1.TopologySpreadConstraint{
@@ -274,7 +274,8 @@ func TestGetCloudTopologies(t *testing.T) {
 				MatchLabelKeys:     []string{"name", "pod-template-hash"},
 				NodeAffinityPolicy: GetPointer(corev1.NodeInclusionPolicyHonor),
 			},
-			{TopologyKey: "kubernetes.io/hostname"},
+			{TopologyKey: "kubernetes.io/hostname", MaxSkew: 1, WhenUnsatisfiable: corev1.ScheduleAnyway},
+			{TopologyKey: "example.com/rack"},
 		}, GetCloudTopologies(context.Background()))
 	})
 

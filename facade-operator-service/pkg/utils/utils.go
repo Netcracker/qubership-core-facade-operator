@@ -267,10 +267,21 @@ func GetCloudTopologies(ctx context.Context) []corev1.TopologySpreadConstraint {
 		logger.ErrorC(ctx, "Failed to decode CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
 	}
-	var constraints []corev1.TopologySpreadConstraint
-	if err := json.Unmarshal(jsonBytes, &constraints); err != nil {
+	var entries []json.RawMessage
+	if err := json.Unmarshal(jsonBytes, &entries); err != nil {
 		logger.ErrorC(ctx, "Failed to parse CLOUD_TOPOLOGIES_JSON_BASE64: %v", err)
 		return nil
+	}
+
+	constraints := make([]corev1.TopologySpreadConstraint, len(entries))
+	for i, entry := range entries {
+		constraint := &constraints[i]
+		constraint.MaxSkew = 1
+		constraint.WhenUnsatisfiable = corev1.ScheduleAnyway
+		if err := json.Unmarshal(entry, constraint); err != nil {
+			logger.ErrorC(ctx, "Failed to parse constraint %d in CLOUD_TOPOLOGIES_JSON_BASE64: %v", i, err)
+			return nil
+		}
 	}
 	return constraints
 }

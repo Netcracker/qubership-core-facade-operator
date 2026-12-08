@@ -445,7 +445,7 @@
       "$id": "#/properties/CLOUD_TOPOLOGIES",
       "type": "array",
       "title": "Topologies settings for topologySpreadConstraints",
-      "description": "Kubernetes topology spread constraints. Supply topologyKey, maxSkew, and whenUnsatisfiable for each entry. Ensure minDomains is positive and use it only with whenUnsatisfiable set to DoNotSchedule. Exclude name from matchLabelKeys because the workload template adds it to labelSelector. The installer is responsible for supplying valid constraints.",
+      "description": "Kubernetes topology spread constraints. Supply topologyKey for each entry. If omitted, maxSkew defaults to 1 and whenUnsatisfiable defaults to ScheduleAnyway. Ensure minDomains is positive and use it only with whenUnsatisfiable set to DoNotSchedule. Exclude name from matchLabelKeys because the workload template adds it to labelSelector. The installer is responsible for supplying valid constraints.",
       "default": [],
       "internal": true,
       "examples": [
