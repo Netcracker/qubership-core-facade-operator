@@ -251,7 +251,7 @@
       "$id": "#/properties/AFFINITY",
       "$ref": "#/definitions/objectOrString",
       "title": "The AFFINITY schema",
-      "description": "Kubernetes affinity settings as an object, a YAML or JSON string, or a CMDB Map.toString() value. Use SERVICE_NAME where a workload name is needed. The chart substitutes the operator name in its Pod template and preserves the placeholder for each gateway. For CMDB, set ESCAPE_SEQUENCE=true.",
+      "description": "Kubernetes affinity settings as an object, a YAML or JSON string, or the output of Map.toString(). Use SERVICE_NAME where a workload name is needed. The chart substitutes the operator name in its Pod template and preserves the placeholder for each gateway.",
       "default": {},
       "internal": true,
       "examples": [

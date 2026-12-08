@@ -1,10 +1,10 @@
 {{/*
-Normalize structured affinity and the CMDB Map.toString() format to JSON.
+Normalize affinity objects and strings to JSON.
 */}}
 {{- define "facade-operator.affinityJSON" -}}
 {{- $affinity := . -}}
 {{- if and (kindIs "string" .) (regexMatch `^\s*\{\s*[^{}\[\],:=]+\s*=` (toString .)) -}}
-  {{- include "facade-operator.cmdbAffinityJSON" (trim .) -}}
+  {{- include "facade-operator.mapToStringAffinityJSON" (trim .) -}}
 {{- else -}}
   {{- if kindIs "string" . -}}
     {{- $affinity = fromYaml . -}}
@@ -19,13 +19,13 @@ Normalize structured affinity and the CMDB Map.toString() format to JSON.
 {{- end -}}
 
 {{/*
-Quote CMDB keys and scalar values before parsing to preserve strings such as 001.
+Quote keys and scalar values in Map.toString() output before parsing to preserve strings such as 001.
 Affinity weights are converted to integers at their Kubernetes field paths.
 */}}
-{{- define "facade-operator.cmdbAffinityJSON" -}}
+{{- define "facade-operator.mapToStringAffinityJSON" -}}
 {{- $tokens := regexFindAll `"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[{}\[\],=]|\s+|[^{}\[\],="'\s]+` . -1 -}}
 {{- if ne (join "" $tokens) . -}}
-  {{- fail "Invalid CMDB AFFINITY syntax" -}}
+  {{- fail "Invalid Map.toString() syntax in AFFINITY" -}}
 {{- end -}}
 {{- $yaml := list -}}
 {{- $previous := "" -}}
@@ -48,7 +48,7 @@ Affinity weights are converted to integers at their Kubernetes field paths.
 {{- end -}}
 {{- $affinity := fromYaml (join " " $yaml) -}}
 {{- if hasKey $affinity "Error" -}}
-  {{- fail (printf "Invalid CMDB AFFINITY: %s" $affinity.Error) -}}
+  {{- fail (printf "Invalid Map.toString() value in AFFINITY: %s" $affinity.Error) -}}
 {{- end -}}
 {{- range $kind := list "nodeAffinity" "podAffinity" "podAntiAffinity" -}}
   {{- $rules := get $affinity $kind | default dict -}}
