@@ -279,6 +279,16 @@ func TestGetCloudTopologies(t *testing.T) {
 		}, GetCloudTopologies(context.Background()))
 	})
 
+	t.Run("rejects the list when topologyKey is missing or empty", func(t *testing.T) {
+		for _, payload := range []string{
+			`[{"topologyKey":"kubernetes.io/hostname"},{"maxSkew":2}]`,
+			`[{"topologyKey":""}]`,
+		} {
+			CloudTopologiesJsonBase64 = base64.StdEncoding.EncodeToString([]byte(payload))
+			assert.Nil(t, GetCloudTopologies(context.Background()), "payload: %s", payload)
+		}
+	})
+
 	t.Run("empty configuration", func(t *testing.T) {
 		CloudTopologiesJsonBase64 = ""
 		assert.Nil(t, GetCloudTopologies(context.Background()))

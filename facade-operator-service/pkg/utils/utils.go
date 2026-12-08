@@ -283,7 +283,20 @@ func GetCloudTopologies(ctx context.Context) []corev1.TopologySpreadConstraint {
 			return nil
 		}
 	}
+	if err := checkMandatoryParameters(constraints); err != nil {
+		logger.ErrorC(ctx, "%v", err)
+		return nil
+	}
 	return constraints
+}
+
+func checkMandatoryParameters(constraints []corev1.TopologySpreadConstraint) error {
+	for i, constraint := range constraints {
+		if constraint.TopologyKey == "" {
+			return fmt.Errorf("CLOUD_TOPOLOGIES[%d].topologyKey is required", i)
+		}
+	}
+	return nil
 }
 
 // GetGatewayAffinity decodes GATEWAY_AFFINITY_JSON_BASE64 and replaces SERVICE_NAME with the gateway name.
