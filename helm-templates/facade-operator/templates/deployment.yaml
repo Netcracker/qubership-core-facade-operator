@@ -143,8 +143,10 @@ spec:
 {{- if and .Values.AFFINITY (not (empty .Values.AFFINITY)) }}
 {{- $gatewayAffinity := .Values.AFFINITY }}
 {{- if kindIs "string" $gatewayAffinity }}
-  {{- /* Keep SERVICE_NAME for Go to replace with each gateway name; only fix Map.toString. */}}
-  {{- $gatewayAffinity = $gatewayAffinity | replace "=" ": " | fromYaml }}
+  {{- /* Keep SERVICE_NAME for Go; fix Map.toString and keep label values as strings. */}}
+  {{- $gatewayAffinity = $gatewayAffinity | replace "=" ": " | include "cloud-core.affinity.quoteScalars" | fromYaml }}
+{{- else }}
+  {{- $gatewayAffinity = $gatewayAffinity | toJson | include "cloud-core.affinity.quoteScalars" | fromYaml }}
 {{- end }}
                 -   name: GATEWAY_AFFINITY_JSON_BASE64
                     value: {{ $gatewayAffinity | toJson | b64enc }}
@@ -200,18 +202,19 @@ spec:
 {{- if .Values.CLOUD_TOPOLOGIES }}
 {{- range $v := .Values.CLOUD_TOPOLOGIES }}
 {{- $whenUnsatisfiable := $v.whenUnsatisfiable | default "ScheduleAnyway" }}
+{{- $matchLabelKeys := without ($v.matchLabelKeys | default list) "name" }}
               - topologyKey: {{ $v.topologyKey }}
                 maxSkew: {{ $v.maxSkew | default 1 }}
-{{- if and $v.minDomains (eq $whenUnsatisfiable "DoNotSchedule") }}
-                minDomains: {{ $v.minDomains }}
+{{- if and (gt (int $v.minDomains) 0) (eq $whenUnsatisfiable "DoNotSchedule") }}
+                minDomains: {{ int $v.minDomains }}
 {{- end }}
                 whenUnsatisfiable: {{ $whenUnsatisfiable }}
                 labelSelector:
                   matchLabels:
                     name: "{{ $.Values.SERVICE_NAME }}"
-{{- if $v.matchLabelKeys }}
+{{- if $matchLabelKeys }}
                 matchLabelKeys:
-{{ toYaml $v.matchLabelKeys | indent 18 }}
+{{ toYaml $matchLabelKeys | indent 18 }}
 {{- end }}
 {{- end }}
 {{- else }}

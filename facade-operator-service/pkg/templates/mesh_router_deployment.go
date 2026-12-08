@@ -4,6 +4,7 @@ import (
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/api/facade"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
 	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
+	"github.com/netcracker/qubership-core-lib-go/v3/logging"
 	"strconv"
 	"strings"
 
@@ -14,10 +15,13 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
-var labelsToPropagate = []string{
-	"app.kubernetes.io/part-of",
-	"app.kubernetes.io/version",
-}
+var (
+	logger            = logging.GetLogger("templates/mesh_router_deployment")
+	labelsToPropagate = []string{
+		"app.kubernetes.io/part-of",
+		"app.kubernetes.io/version",
+	}
+)
 
 type RouterDeployment struct {
 	ServiceName                string
@@ -205,13 +209,24 @@ func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpread
 				},
 			}
 			// minDomains is valid only with DoNotSchedule; otherwise Kubernetes rejects the Deployment.
-			if topology.MinDomains != nil && *topology.MinDomains > 0 &&
-				topology.WhenUnsatisfiable != nil &&
-				corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable) == corev1.DoNotSchedule {
-				constraint.MinDomains = topology.MinDomains
+			if topology.MinDomains != nil {
+				if *topology.MinDomains > 0 &&
+					topology.WhenUnsatisfiable != nil &&
+					corev1.UnsatisfiableConstraintAction(*topology.WhenUnsatisfiable) == corev1.DoNotSchedule {
+					constraint.MinDomains = topology.MinDomains
+				} else {
+					whenUnsatisfiable := "<nil>"
+					if topology.WhenUnsatisfiable != nil {
+						whenUnsatisfiable = *topology.WhenUnsatisfiable
+					}
+					logger.Warnf("Skipping minDomains=%d for gateway %s topologyKey=%s: requires minDomains > 0 and whenUnsatisfiable=DoNotSchedule, got whenUnsatisfiable=%s",
+						*topology.MinDomains, d.GatewayName, topology.TopologyKey, whenUnsatisfiable,
+					)
+				}
 			}
-			if len(topology.MatchLabelKeys) > 0 {
-				constraint.MatchLabelKeys = topology.MatchLabelKeys
+			// "name" is already in labelSelector.matchLabels; Kubernetes rejects it in matchLabelKeys too.
+			if keys := filterMatchLabelKeys(topology.MatchLabelKeys); len(keys) > 0 {
+				constraint.MatchLabelKeys = keys
 			}
 			topologySpreadConstraints = append(topologySpreadConstraints, constraint)
 		}
@@ -226,6 +241,16 @@ func (d RouterDeployment) getTopologySpreadConstraints() []corev1.TopologySpread
 			MatchLabels: map[string]string{"name": d.GatewayName},
 		},
 	}}
+}
+
+func filterMatchLabelKeys(keys []string) []string {
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if k != "name" {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func (d RouterDeployment) getProbe(initialDelaySeconds, timeoutSeconds, periodSeconds, successThreshold, failureThreshold int32) *corev1.Probe {

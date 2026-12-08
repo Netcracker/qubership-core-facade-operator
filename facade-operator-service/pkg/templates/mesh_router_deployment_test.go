@@ -200,3 +200,28 @@ func TestDeploymentAffinityAndTopologyExtras(t *testing.T) {
 	hostnameConstraint := kubDeployment.Spec.Template.Spec.TopologySpreadConstraints[1]
 	assert.Nil(t, hostnameConstraint.MinDomains)
 }
+
+func TestTopologySpreadSkipsInvalidMinDomainsAndNameMatchLabelKey(t *testing.T) {
+	os.Setenv("LOG_LEVEL", "info")
+	configloader.Init(configloader.EnvPropertySource())
+
+	negativeMinDomains := int32(-1)
+	maxSkew := int32(1)
+	whenDoNotSchedule := string(corev1.DoNotSchedule)
+	facadeDeployment := &RouterDeployment{
+		GatewayName: "internal-gateway-service",
+		CloudTopologies: []utils.CloudTopology{
+			{
+				TopologyKey:       "topology.kubernetes.io/zone",
+				MaxSkew:           &maxSkew,
+				MinDomains:        &negativeMinDomains,
+				WhenUnsatisfiable: &whenDoNotSchedule,
+				MatchLabelKeys:    []string{"name", "pod-template-hash"},
+			},
+		},
+	}
+
+	constraint := facadeDeployment.GetDeployment().Spec.Template.Spec.TopologySpreadConstraints[0]
+	assert.Nil(t, constraint.MinDomains)
+	assert.Equal(t, []string{"pod-template-hash"}, constraint.MatchLabelKeys)
+}
