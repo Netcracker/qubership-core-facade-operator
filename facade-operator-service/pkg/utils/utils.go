@@ -259,13 +259,11 @@ func (namedResLock *NamedResourceLock) Unlock(name string) {
 }
 
 type CloudTopology struct {
-	TopologyKey        string                      `json:"topologyKey"`
-	MaxSkew            *int32                      `json:"maxSkew"`
-	MinDomains         *int32                      `json:"minDomains"`
-	WhenUnsatisfiable  *string                     `json:"whenUnsatisfiable"`
-	MatchLabelKeys     []string                    `json:"matchLabelKeys"`
-	NodeAffinityPolicy *corev1.NodeInclusionPolicy `json:"nodeAffinityPolicy"`
-	NodeTaintsPolicy   *corev1.NodeInclusionPolicy `json:"nodeTaintsPolicy"`
+	TopologyKey       string   `json:"topologyKey"`
+	MaxSkew           *int32   `json:"maxSkew"`
+	MinDomains        *int32   `json:"minDomains"`
+	WhenUnsatisfiable *string  `json:"whenUnsatisfiable"`
+	MatchLabelKeys    []string `json:"matchLabelKeys"`
 }
 
 func GetCloudTopologies(ctx context.Context) []CloudTopology {

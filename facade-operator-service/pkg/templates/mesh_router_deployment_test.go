@@ -166,13 +166,11 @@ func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
 		},
 	}
 	constraint := utils.CloudTopology{
-		TopologyKey:        "topology.kubernetes.io/zone",
-		MaxSkew:            utils.GetPointer(int32(2)),
-		MinDomains:         utils.GetPointer(int32(3)),
-		WhenUnsatisfiable:  utils.GetPointer(string(corev1.ScheduleAnyway)),
-		MatchLabelKeys:     []string{"name", "pod-template-hash"},
-		NodeAffinityPolicy: utils.GetPointer(corev1.NodeInclusionPolicyHonor),
-		NodeTaintsPolicy:   utils.GetPointer(corev1.NodeInclusionPolicyIgnore),
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           utils.GetPointer(int32(2)),
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: utils.GetPointer(string(corev1.ScheduleAnyway)),
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
 	}
 	deployment := RouterDeployment{
 		GatewayName:     gatewayName,
@@ -183,13 +181,11 @@ func TestDeploymentAffinityAndTopologySpreadConstraints(t *testing.T) {
 
 	assert.Equal(t, affinity, podSpec.Affinity)
 	assert.Equal(t, []corev1.TopologySpreadConstraint{{
-		TopologyKey:        "topology.kubernetes.io/zone",
-		MaxSkew:            2,
-		MinDomains:         utils.GetPointer(int32(3)),
-		WhenUnsatisfiable:  corev1.ScheduleAnyway,
-		MatchLabelKeys:     []string{"name", "pod-template-hash"},
-		NodeAffinityPolicy: utils.GetPointer(corev1.NodeInclusionPolicyHonor),
-		NodeTaintsPolicy:   utils.GetPointer(corev1.NodeInclusionPolicyIgnore),
-		LabelSelector:      &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
+		TopologyKey:       "topology.kubernetes.io/zone",
+		MaxSkew:           2,
+		MinDomains:        utils.GetPointer(int32(3)),
+		WhenUnsatisfiable: corev1.ScheduleAnyway,
+		MatchLabelKeys:    []string{"name", "pod-template-hash"},
+		LabelSelector:     &metav1.LabelSelector{MatchLabels: map[string]string{"name": gatewayName}},
 	}}, podSpec.TopologySpreadConstraints)
 }
