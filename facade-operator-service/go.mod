@@ -6,8 +6,8 @@ require (
 	github.com/cert-manager/cert-manager v1.21.3
 	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.0
 	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.0
-	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.12.1-0.20261207111447-d229f66fc698
-	github.com/netcracker/qubership-core-lib-go/v3 v3.16.0
+	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.0
+	github.com/netcracker/qubership-core-lib-go/v3 v3.16.1
 	github.com/openshift/api v0.0.0-20261209220216-4ba1742dd493
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0
@@ -56,11 +56,11 @@ require (
 	github.com/go-openapi/swag/stringutils v0.29.1 // indirect
 	github.com/go-openapi/swag/typeutils v0.29.1 // indirect
 	github.com/go-openapi/swag/yamlutils v0.29.1 // indirect
-	github.com/go-pkgz/expirable-cache/v3 v3.2.0 // indirect
+	github.com/go-pkgz/expirable-cache/v3 v3.2.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/gofiber/schema v1.9.3 // indirect
 	github.com/gofiber/utils/v2 v2.6.4 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/gnostic-models v0.7.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/consul/api v1.35.1 // indirect
