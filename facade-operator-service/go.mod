@@ -4,8 +4,8 @@ go 1.26.10
 
 require (
 	github.com/cert-manager/cert-manager v1.21.3
-	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.0
-	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.0
+	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.1
+	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.1
 	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.0
 	github.com/netcracker/qubership-core-lib-go/v3 v3.16.1
 	github.com/openshift/api v0.0.0-20261209220216-4ba1742dd493
@@ -23,7 +23,7 @@ require (
 
 require (
 	github.com/gofiber/fiber/v3 v3.7.0
-	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.0-20261210061849-3f5aa0729a89
+	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.0
 	github.com/prometheus/client_golang v1.25.0
 )
 
@@ -106,7 +106,7 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/propagators/b3 v1.48.0 // indirect
-	go.opentelemetry.io/otel/exporters/zipkin v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/zipkin v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
