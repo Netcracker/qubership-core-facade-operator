@@ -165,7 +165,7 @@ func setupReconcilers(mgr manager.Manager, namespace string) {
 	}
 
 	if err := templates.ValidateMetricRelabeling(); err != nil {
-		setupLog.Error(errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Invalid METRIC_RELABELING config", err)))
+		setupLog.Error("%s", errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Invalid METRIC_RELABELING config", err)))
 		os.Exit(1)
 	}
 
