@@ -26,6 +26,7 @@ var XDSClusterPort = os.Getenv("XDS_CLUSTER_PORT")
 var TlsSecretPath = os.Getenv("TLS_SECRET")
 var TlsPasswordSecretName = os.Getenv("TLS_PASSWORD_SECRET_NAME")
 var TlsPasswordKey = os.Getenv("TLS_PASSWORD_KEY")
+var MetricRelabeling = os.Getenv("METRIC_RELABELING")
 
 var GatewaySystemType = os.Getenv("GATEWAY_SYSTEM_TYPE")
 var ApiVersionV1AlphaV1 = "gateway.envoyproxy.io/v1alpha1"
