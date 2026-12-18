@@ -5,11 +5,11 @@ go 1.27.0
 require (
 	github.com/cert-manager/cert-manager v1.21.4
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.1
-	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.1
-	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.0
-	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.0
-	github.com/netcracker/qubership-core-lib-go/v3 v3.16.1
+	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.2
+	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.2
+	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.1
+	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.1
+	github.com/netcracker/qubership-core-lib-go/v3 v3.16.2
 	github.com/openshift/api v0.0.0-20261217231624-38395b121464
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
@@ -110,7 +110,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/exp v0.0.0-20260218203240-3dfff04db8fa // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
