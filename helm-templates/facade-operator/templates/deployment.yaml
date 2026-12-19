@@ -180,6 +180,10 @@ spec:
             - name: CLOUD_TOPOLOGIES_JSON_BASE64
               value: {{ .Values.CLOUD_TOPOLOGIES | toJson | b64enc }}
 {{- end }}
+{{- if and .Values.AFFINITY (not (empty .Values.AFFINITY)) }}
+            - name: GATEWAY_AFFINITY_JSON_BASE64
+              value: {{ .Values.AFFINITY | toJson | b64enc | quote }}
+{{- end }}
             - name: K8S_SERVICE_TYPE
               value: '{{ .Values.K8S_SERVICE_TYPE }}'
             - name: SERVICE_MESH_TYPE
@@ -250,21 +254,9 @@ spec:
             - name: projected-tokens
               mountPath: /var/run/secrets/tokens
               readOnly: true
-      topologySpreadConstraints:
-{{- if .Values.CLOUD_TOPOLOGIES }}
-{{- range $v := .Values.CLOUD_TOPOLOGIES }}
-        - topologyKey: {{ $v.topologyKey }}
-          maxSkew: {{ $v.maxSkew | default 1 }}
-          whenUnsatisfiable: {{ $v.whenUnsatisfiable | default "ScheduleAnyway" }}
-          labelSelector:
-            matchLabels:
-              name: "{{ $.Values.SERVICE_NAME }}"
+{{- with include "coretpl.affinity" . }}
+{{ . | nindent 6 }}
 {{- end }}
-{{- else }}
-        - maxSkew: 1
-          topologyKey: "{{ .Values.CLOUD_TOPOLOGY_KEY }}"
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              name: "{{ .Values.SERVICE_NAME }}"
+{{- with include "coretpl.topologySpreadConstraints" . }}
+{{ . | nindent 6 }}
 {{- end }}
