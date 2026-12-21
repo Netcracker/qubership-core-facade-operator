@@ -18,6 +18,7 @@ var IpBind = os.Getenv("IP_BIND")
 var LabelsDelimiter = "-"
 var CloudTopologiesJsonBase64 = os.Getenv("CLOUD_TOPOLOGIES_JSON_BASE64")
 var CloudTopologyKey = os.Getenv("CLOUD_TOPOLOGY_KEY")
+var GatewayAffinityJsonBase64 = os.Getenv("GATEWAY_AFFINITY_JSON_BASE64")
 var XDSClusterHost = os.Getenv("XDS_CLUSTER_HOST")
 var XDSClusterPort = os.Getenv("XDS_CLUSTER_PORT")
 var TlsSecretPath = os.Getenv("TLS_SECRET")
