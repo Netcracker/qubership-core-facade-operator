@@ -1,3 +1,4 @@
+{{- $affinityJSON := include "facade-operator.affinityJSON" .Values.AFFINITY }}
 ---
 kind: Deployment
 apiVersion: apps/v1
@@ -154,10 +155,23 @@ spec:
                 -   name: CLOUD_TOPOLOGIES_JSON_BASE64
                     value: {{ .Values.CLOUD_TOPOLOGIES | toJson | b64enc }}
 {{- end }}
+<<<<<<< HEAD
                 -   name: K8S_SERVICE_TYPE
                     value: '{{ .Values.K8S_SERVICE_TYPE }}'
                 -   name: CONSUL_ENABLED
                     value: '{{ .Values.CONSUL_ENABLED }}'
+=======
+{{- if $affinityJSON }}
+            - name: GATEWAY_AFFINITY_JSON_BASE64
+              value: {{ $affinityJSON | b64enc | quote }}
+{{- end }}
+            - name: K8S_SERVICE_TYPE
+              value: '{{ .Values.K8S_SERVICE_TYPE }}'
+            - name: SERVICE_MESH_TYPE
+              value: '{{ .Values.SERVICE_MESH_TYPE }}'
+            - name: CONSUL_ENABLED
+              value: '{{ .Values.CONSUL_ENABLED }}'
+>>>>>>> d305ac0 (fix: support gateway affinity and topology spread minDomains and matchLabelKeys (#363))
                     {{ if .Values.CONSUL_ENABLED }}
                 -   name: CONSUL_URL
                     value: '{{ .Values.CONSUL_URL }}'
@@ -189,6 +203,7 @@ spec:
 {{ if eq .Values.PAAS_PLATFORM "KUBERNETES" }}
                     runAsGroup: 10001
 {{ end }}
+<<<<<<< HEAD
                     readOnlyRootFilesystem: {{ and .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED (eq .Values.PAAS_PLATFORM "KUBERNETES") }}
                     runAsNonRoot: true
                     seccompProfile:
@@ -215,4 +230,34 @@ spec:
                 labelSelector:
                   matchLabels:
                     name: "{{ .Values.SERVICE_NAME }}"
+=======
+            readOnlyRootFilesystem: {{ and .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED (eq .Values.PAAS_PLATFORM "KUBERNETES") }}
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: projected-tokens
+              mountPath: /var/run/secrets/tokens
+              readOnly: true
+{{- if $affinityJSON }}
+      affinity:
+{{ replace "SERVICE_NAME" .Values.SERVICE_NAME $affinityJSON | mustFromJson | toYaml | indent 8 }}
+{{- end }}
+      topologySpreadConstraints:
+{{- $defaultTopology := dict "topologyKey" .Values.CLOUD_TOPOLOGY_KEY "maxSkew" 1 "whenUnsatisfiable" "ScheduleAnyway" }}
+{{- $selector := dict "matchLabels" (dict "name" .Values.SERVICE_NAME) }}
+{{- range .Values.CLOUD_TOPOLOGIES | default (list $defaultTopology) }}
+{{- $constraint := set (deepCopy .) "labelSelector" $selector }}
+{{- if eq (index $constraint "maxSkew") nil }}
+  {{- $_ := set $constraint "maxSkew" 1 }}
+{{- end }}
+{{- if eq (index $constraint "whenUnsatisfiable") nil }}
+  {{- $_ := set $constraint "whenUnsatisfiable" "ScheduleAnyway" }}
+{{- end }}
+{{- list $constraint | toYaml | nindent 8 }}
+>>>>>>> d305ac0 (fix: support gateway affinity and topology spread minDomains and matchLabelKeys (#363))
 {{- end }}
