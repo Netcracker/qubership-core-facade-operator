@@ -196,21 +196,10 @@ spec:
             - name: CONSUL_URL
               value: '{{ .Values.CONSUL_URL }}'
                     {{ end }}
-<<<<<<< HEAD
-=======
-            - name: CONSUL_AUTH_MODE
-              value: '{{ .Values.CONSUL_AUTH_MODE }}'
-            - name: CONSUL_AUTH_METHOD
-              value: '{{ .Values.CONSUL_AUTH_METHOD }}'
-            - name: CONSUL_AUTH_AUDIENCE
-              value: '{{ .Values.CONSUL_AUTH_AUDIENCE }}'
-            - name: CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL
-              value: '{{ .Values.CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL }}'
 {{- if .Values.METRIC_RELABELING }}
             - name: METRIC_RELABELING
               value: {{ .Values.METRIC_RELABELING | toJson | b64enc }}
 {{- end }}
->>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
           resources:
             requests:
               cpu: {{ .Values.CPU_REQUEST }}
