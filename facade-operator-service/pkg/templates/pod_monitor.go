@@ -123,10 +123,10 @@ func getMetricRelabeling() ([]v1.MetricRelabelingConfig, error) {
 func checkMandatoryParameters(metricRelabeling []v1.MetricRelabelingConfig) error {
 	for _, v := range metricRelabeling {
 		if v.Action == "" {
-			return fmt.Errorf("parameter METRIC_RELABELING does't contain mandatory field 'action'")
+			return fmt.Errorf("parameter METRIC_RELABELING doesn't contain mandatory field 'action'")
 		}
 		if v.Regex == "" {
-			return fmt.Errorf("parameter METRIC_RELABELING does't contain mandatory field 'regex'")
+			return fmt.Errorf("parameter METRIC_RELABELING doesn't contain mandatory field 'regex'")
 		}
 	}
 	return nil
