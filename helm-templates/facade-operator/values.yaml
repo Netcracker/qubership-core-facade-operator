@@ -47,3 +47,10 @@ HTTP_ROUTE_REQUEST_IDLE_TIMEOUT: ''
 HTTP_ROUTE_CUSTOM_FILTERS: []
 KUBERNETES_M2M_ENABLED: false
 DEPLOYMENT_STRATEGY_TYPE: recreate
+
+METRIC_RELABELING:
+  - action: drop
+    regex: 'envoy_.*_(ms|time|duration)_bucket;(0\.5|5|25|50|250|500|2500|5000|30000|300000|600000|1800000|3600000)'
+    sourceLabels:
+      - __name__
+      - le
