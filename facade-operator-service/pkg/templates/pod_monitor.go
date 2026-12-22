@@ -75,7 +75,11 @@ func (f FacadePodMonitor) GetPodMonitor() *v1.PodMonitor {
 func ValidateMetricRelabeling() error {
 	config, err := getMetricRelabeling()
 	if err != nil {
+<<<<<<< HEAD
 			return err
+=======
+		return err
+>>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
 	}
 	metricRelabeling = config
 	return nil

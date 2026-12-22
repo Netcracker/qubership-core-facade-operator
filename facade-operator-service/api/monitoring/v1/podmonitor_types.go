@@ -46,11 +46,19 @@ type PodMonitorList struct {
 }
 
 type PodMetricsEndpoint struct {
+<<<<<<< HEAD
 	Interval          string                     `json:"interval,omitempty"`
 	Port              string                     `json:"port,omitempty"`
 	Scheme            string                     `json:"scheme,omitempty"`
 	Path              string                     `json:"path,omitempty"`
 	MetricRelabelings []MetricRelabelingConfig   `json:"metricRelabelings,omitempty"`
+=======
+	Interval          string                   `json:"interval,omitempty"`
+	Port              string                   `json:"port,omitempty"`
+	Scheme            string                   `json:"scheme,omitempty"`
+	Path              string                   `json:"path,omitempty"`
+	MetricRelabelings []MetricRelabelingConfig `json:"metricRelabelings,omitempty"`
+>>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
 }
 
 type MetricRelabelingConfig struct {

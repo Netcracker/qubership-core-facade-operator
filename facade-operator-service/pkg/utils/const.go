@@ -25,6 +25,15 @@ var TlsSecretPath = os.Getenv("TLS_SECRET")
 var TlsPasswordSecretName = os.Getenv("TLS_PASSWORD_SECRET_NAME")
 var TlsPasswordKey = os.Getenv("TLS_PASSWORD_KEY")
 var MetricRelabeling = os.Getenv("METRIC_RELABELING")
+<<<<<<< HEAD
+=======
+
+var GatewaySystemType = os.Getenv("GATEWAY_SYSTEM_TYPE")
+var ApiVersionV1AlphaV1 = "gateway.envoyproxy.io/v1alpha1"
+var KubernetesPartOf = "app.kubernetes.io/part-of"
+var LegacyIngressSystemType = "legacy-ingress"
+var GatewayApiSystemType = "gateway-api-default"
+>>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
 
 // gateway hpa
 var HpaDefaultMinReplicasEnvName = "GATEWAY_HPA_MIN_REPLICAS"
