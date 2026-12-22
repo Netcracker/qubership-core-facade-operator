@@ -22,14 +22,9 @@ import (
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/templates"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
 	"github.com/netcracker/qubership-core-lib-go-actuator-common/v2/tracing"
-<<<<<<< HEAD
+	errs "github.com/netcracker/qubership-core-lib-go-error-handling/v3/errors"
 	fiberserver "github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2"
 	"github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2/server"
-=======
-	errs "github.com/netcracker/qubership-core-lib-go-error-handling/v3/errors"
-	fiberserver "github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3"
-	"github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3/server"
->>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
 	"github.com/netcracker/qubership-core-lib-go-rest-utils/v2/consul-propertysource"
 	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
 	"github.com/netcracker/qubership-core-lib-go/v3/logging"
