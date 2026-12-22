@@ -203,6 +203,10 @@ spec:
               value: '{{ .Values.CONSUL_AUTH_AUDIENCE }}'
             - name: CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL
               value: '{{ .Values.CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL }}'
+{{- if .Values.METRIC_RELABELING }}
+            - name: METRIC_RELABELING
+              value: {{ .Values.METRIC_RELABELING | toJson | b64enc }}
+{{- end }}
           resources:
             requests:
               cpu: {{ .Values.CPU_REQUEST }}

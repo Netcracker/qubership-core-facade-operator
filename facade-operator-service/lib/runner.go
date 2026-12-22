@@ -21,8 +21,8 @@ import (
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/services"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/templates"
 	"github.com/netcracker/qubership-core-facade-operator/facade-operator-service/v2/pkg/utils"
-	errs "github.com/netcracker/qubership-core-lib-go-error-handling/v3/errors"
 	"github.com/netcracker/qubership-core-lib-go-actuator-common/v2/tracing"
+	errs "github.com/netcracker/qubership-core-lib-go-error-handling/v3/errors"
 	fiberserver "github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2"
 	"github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2/server"
 	"github.com/netcracker/qubership-core-lib-go-rest-utils/v2/consul-propertysource"
@@ -164,6 +164,12 @@ func setupReconcilers(mgr manager.Manager, namespace string) {
 		setupLog.Error("%s", errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Can not parse MAX_CONCURRENT_RECONCILES value. Value should be integer", err)))
 		os.Exit(1)
 	}
+
+	if err := templates.ValidateMetricRelabeling(); err != nil {
+		setupLog.Error("%s", errs.ToLogFormat(errs.NewError(customerrors.InitParamsValidationError, "Invalid METRIC_RELABELING config", err)))
+		os.Exit(1)
+	}
+
 	client := mgr.GetClient()
 	ingressBuilder := templates.NewIngressTemplateBuilder(
 		utils.GetBoolEnvValueOrDefault("X509_AUTHENTICATION_ENABLED", false),
