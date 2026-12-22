@@ -746,6 +746,47 @@
       "internal": true,
       "examples": ["gateway-system"],
       "description": "The value for spec.parentRefs.namespace of all Gateway API HttpRoute Custom Resources, that mean the namespace of where gateway controller is deployed."
+<<<<<<< HEAD
+=======
+    },
+    "M2M_AUTH_MODE": {
+      "$id": "#/properties/M2M_AUTH_MODE",
+      "type": "string",
+      "title": "The M2M_AUTH_MODE schema",
+      "description": "Machine-to-machine authentication mode: legacy, hybrid, or k8s",
+      "enum": [
+        "legacy",
+        "hybrid",
+        "k8s"
+      ],
+      "internal": true,
+      "default": "legacy"
+    },
+    "SERVICE_MESH_TYPE": {
+      "$id": "#/properties/SERVICE_MESH_TYPE",
+      "type": "string",
+      "title": "The SERVICE_MESH_TYPE schema",
+      "description": "Service mesh type. Use `Core` for Cloud Core Mesh or `Istio` for Istio Ambient Mesh.",
+      "enum": ["Istio", "Core"],
+      "default": "Core",
+      "internal": true
+    },
+    "METRIC_RELABELING": {
+      "$id": "#/properties/METRIC_RELABELING",
+      "type": "array",
+      "title": "Pod monitor metric relabeling",
+      "description": "Metric relabeling configs for pod monitors based on action, regex and labels to filter on.",
+      "internal": true,
+      "examples": [
+        [
+          {
+            "action": "drop",
+            "regex": "envoy_.*_(ms|time|duration)_bucket;(0\\.5|5|25|50|250|500|2500|5000|30000|300000|600000|1800000|3600000)",
+            "sourceLabels": ["__name__", "le"]
+          }
+        ]
+      ]
+>>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
     }
   },
   "additionalProperties": true
