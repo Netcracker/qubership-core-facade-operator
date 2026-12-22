@@ -167,7 +167,10 @@ spec:
                 -   name: CONSUL_URL
                     value: '{{ .Values.CONSUL_URL }}'
                     {{ end }}
-<<<<<<< HEAD
+{{- if .Values.METRIC_RELABELING }}
+                -   name: METRIC_RELABELING
+                    value: {{ .Values.METRIC_RELABELING | toJson | b64enc }}
+{{- end }}
                 resources:
                     requests:
                         cpu: {{ .Values.CPU_REQUEST }}
@@ -192,57 +195,6 @@ spec:
                   initialDelaySeconds: 5
                   timeoutSeconds: 5
                 securityContext:
-=======
-            - name: CONSUL_AUTH_MODE
-              value: '{{ .Values.CONSUL_AUTH_MODE }}'
-            - name: CONSUL_AUTH_METHOD
-              value: '{{ .Values.CONSUL_AUTH_METHOD }}'
-            - name: CONSUL_AUTH_AUDIENCE
-              value: '{{ .Values.CONSUL_AUTH_AUDIENCE }}'
-            - name: CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL
-              value: '{{ .Values.CONSUL_AUTH_FALLBACK_RECHECK_INTERVAL }}'
-{{- if .Values.METRIC_RELABELING }}
-            - name: METRIC_RELABELING
-              value: {{ .Values.METRIC_RELABELING | toJson | b64enc }}
-{{- end }}
-          resources:
-            requests:
-              cpu: {{ .Values.CPU_REQUEST }}
-              memory: {{ .Values.MEMORY_REQUEST }}
-            limits:
-              memory: {{ .Values.MEMORY_LIMIT }}
-              cpu: {{ .Values.CPU_LIMIT }}
-          livenessProbe:
-            failureThreshold: {{ ternary 3 .Values.PROBE_LIVENESS_FAILURE_THRESHOLD (lt (int .Values.PROBE_LIVENESS_FAILURE_THRESHOLD) 0) }}
-            httpGet:
-              path: /health
-              port: web
-              scheme: HTTP
-            initialDelaySeconds: {{ ternary 10 .Values.PROBE_LIVENESS_INITIAL_DELAY_SECONDS (lt (int .Values.PROBE_LIVENESS_INITIAL_DELAY_SECONDS) 0) }}
-            periodSeconds: {{ ternary 5 .Values.PROBE_LIVENESS_PERIOD_SECONDS (lt (int .Values.PROBE_LIVENESS_PERIOD_SECONDS) 0) }}
-            timeoutSeconds: {{ ternary 5 .Values.PROBE_LIVENESS_TIMEOUT_SECONDS (lt (int .Values.PROBE_LIVENESS_TIMEOUT_SECONDS) 0) }}
-          readinessProbe:
-            failureThreshold: {{ ternary 15 .Values.PROBE_READINESS_FAILURE_THRESHOLD (lt (int .Values.PROBE_READINESS_FAILURE_THRESHOLD) 0) }}
-            httpGet:
-              path: /ready
-              port: web
-              scheme: HTTP
-            initialDelaySeconds: {{ ternary 2 .Values.PROBE_READINESS_INITIAL_DELAY_SECONDS (lt (int .Values.PROBE_READINESS_INITIAL_DELAY_SECONDS) 0) }}
-            periodSeconds: {{ ternary 2 .Values.PROBE_READINESS_PERIOD_SECONDS (lt (int .Values.PROBE_READINESS_PERIOD_SECONDS) 0) }}
-            successThreshold: {{ ternary 1 .Values.PROBE_READINESS_SUCCESS_THRESHOLD (lt (int .Values.PROBE_READINESS_SUCCESS_THRESHOLD) 0) }}
-            timeoutSeconds: {{ ternary 5 .Values.PROBE_READINESS_TIMEOUT_SECONDS (lt (int .Values.PROBE_READINESS_TIMEOUT_SECONDS) 0) }}
-          startupProbe:
-            failureThreshold: {{ ternary 20 .Values.PROBE_STARTUP_FAILURE_THRESHOLD (lt (int .Values.PROBE_STARTUP_FAILURE_THRESHOLD) 0) }}
-            httpGet:
-              path: /ready
-              port: web
-              scheme: HTTP
-            initialDelaySeconds: {{ ternary 5 .Values.PROBE_STARTUP_INITIAL_DELAY_SECONDS (lt (int .Values.PROBE_STARTUP_INITIAL_DELAY_SECONDS) 0) }}
-            periodSeconds: {{ ternary 2 .Values.PROBE_STARTUP_PERIOD_SECONDS (lt (int .Values.PROBE_STARTUP_PERIOD_SECONDS) 0) }}
-            timeoutSeconds: {{ ternary 5 .Values.PROBE_STARTUP_TIMEOUT_SECONDS (lt (int .Values.PROBE_STARTUP_TIMEOUT_SECONDS) 0) }}
-
-          securityContext:
->>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
 {{ if eq .Values.PAAS_PLATFORM "KUBERNETES" }}
                     runAsGroup: 10001
 {{ end }}

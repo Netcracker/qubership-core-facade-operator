@@ -44,12 +44,7 @@ HTTP_ROUTE_REQUEST_IDLE_TIMEOUT: ''
 #       set:
 #         - name: X-Custom-Header
 #           value: value
-<<<<<<< HEAD
 HTTP_ROUTE_CUSTOM_FILTERS: []
-=======
-HTTP_ROUTE_CUSTOM_FILTERS: []
-M2M_AUTH_MODE: legacy
-DEPLOYMENT_STRATEGY_TYPE: recreate
 
 METRIC_RELABELING:
   - action: drop
@@ -57,4 +52,3 @@ METRIC_RELABELING:
     sourceLabels:
       - __name__
       - le
->>>>>>> 420429c (feat: added metric relabeling for pod monitors (#354))
