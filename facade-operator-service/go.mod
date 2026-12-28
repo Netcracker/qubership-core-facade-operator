@@ -10,7 +10,7 @@ require (
 	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.1
 	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.1
 	github.com/netcracker/qubership-core-lib-go/v3 v3.16.2
-	github.com/openshift/api v0.0.0-20261217231624-38395b121464
+	github.com/openshift/api v0.0.0-20261222181903-40a487067b99
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0
