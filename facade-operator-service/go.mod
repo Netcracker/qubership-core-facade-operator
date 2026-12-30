@@ -5,11 +5,11 @@ go 1.27.0
 require (
 	github.com/cert-manager/cert-manager v1.21.4
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.2
-	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.2
-	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.1
-	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.1
-	github.com/netcracker/qubership-core-lib-go/v3 v3.16.2
+	github.com/netcracker/qubership-core-lib-go-actuator-common/v2 v2.13.3
+	github.com/netcracker/qubership-core-lib-go-error-handling/v3 v3.8.3
+	github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v3 v3.0.2
+	github.com/netcracker/qubership-core-lib-go-rest-utils/v2 v2.13.2
+	github.com/netcracker/qubership-core-lib-go/v3 v3.16.3
 	github.com/openshift/api v0.0.0-20261222181903-40a487067b99
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
@@ -71,7 +71,7 @@ require (
 	github.com/hashicorp/golang-lru v1.0.2 // indirect
 	github.com/hashicorp/serf v0.10.4 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/knadh/koanf/maps v0.1.3 // indirect
 	github.com/knadh/koanf/parsers/yaml v1.1.1 // indirect
 	github.com/knadh/koanf/providers/env/v2 v2.0.2 // indirect
@@ -97,7 +97,7 @@ require (
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/valyala/fasthttp v1.83.0 // indirect
+	github.com/valyala/fasthttp v1.85.0 // indirect
 	github.com/vibrantbyte/go-antpath v1.1.1 // indirect
 	github.com/viney-shih/go-lock v1.1.2 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
