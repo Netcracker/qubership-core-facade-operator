@@ -211,3 +211,76 @@ func TestTopologySpreadConstraintOptionalFields(t *testing.T) {
 	assert.Equal(t, utils.GetPointer(int32(0)), constraints[1].MinDomains)
 	assert.Equal(t, []string{}, constraints[1].MatchLabelKeys)
 }
+
+func TestGetSecurityContextByPlatform(t *testing.T) {
+	t.Setenv("LOG_LEVEL", "info")
+	configloader.Init(configloader.EnvPropertySource())
+
+	tests := []struct {
+		name              string
+		platform          string
+		expectedRunAsUser *int64
+	}{
+		{
+			name:              "kubernetes sets runAsUser and runAsGroup",
+			platform:          string(utils.Kubernetes),
+			expectedRunAsUser: utils.GetPointer(int64(10001)),
+		},
+		{
+			name:     "openshift leaves runAsUser and runAsGroup to SCC",
+			platform: string(utils.Openshift),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setPlatformForTest(t, tt.platform)
+
+			deployment := (&RouterDeployment{ReadOnlyContainerEnabled: true}).GetDeployment()
+			securityContext := deployment.Spec.Template.Spec.Containers[0].SecurityContext
+
+			if tt.expectedRunAsUser == nil {
+				assert.Nil(t, securityContext.RunAsUser)
+				assert.Nil(t, securityContext.RunAsGroup)
+			} else {
+				assert.NotNil(t, securityContext.RunAsUser)
+				assert.Equal(t, *tt.expectedRunAsUser, *securityContext.RunAsUser)
+				assert.NotNil(t, securityContext.RunAsGroup)
+				assert.Equal(t, *tt.expectedRunAsUser, *securityContext.RunAsGroup)
+			}
+
+			assert.NotNil(t, securityContext.RunAsNonRoot)
+			assert.True(t, *securityContext.RunAsNonRoot)
+			assert.NotNil(t, securityContext.ReadOnlyRootFilesystem)
+			assert.True(t, *securityContext.ReadOnlyRootFilesystem)
+			assert.NotNil(t, securityContext.AllowPrivilegeEscalation)
+			assert.False(t, *securityContext.AllowPrivilegeEscalation)
+			assert.Equal(t, &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}, securityContext.SeccompProfile)
+			assert.Equal(t, &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}, securityContext.Capabilities)
+		})
+	}
+}
+
+func setPlatformForTest(t *testing.T, platform string) {
+	t.Helper()
+
+	platformBefore, platformSet := os.LookupEnv("PAAS_PLATFORM")
+	versionBefore, versionSet := os.LookupEnv("PAAS_VERSION")
+	os.Setenv("PAAS_PLATFORM", platform)
+	os.Setenv("PAAS_VERSION", "v1.23.0")
+	utils.ReloadPlatform()
+
+	t.Cleanup(func() {
+		if platformSet {
+			os.Setenv("PAAS_PLATFORM", platformBefore)
+		} else {
+			os.Unsetenv("PAAS_PLATFORM")
+		}
+		if versionSet {
+			os.Setenv("PAAS_VERSION", versionBefore)
+		} else {
+			os.Unsetenv("PAAS_VERSION")
+		}
+		utils.ReloadPlatform()
+	})
+}
