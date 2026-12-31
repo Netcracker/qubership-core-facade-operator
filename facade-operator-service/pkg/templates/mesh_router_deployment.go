@@ -187,6 +187,7 @@ func (d RouterDeployment) getSecurityContext() *corev1.SecurityContext {
 		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
 	}
 	if utils.GetPlatform() == utils.Kubernetes {
+		context.RunAsUser = utils.GetPointer(int64(10001))
 		context.RunAsGroup = utils.GetPointer(int64(10001))
 	}
 	return context
